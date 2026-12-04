@@ -1,9 +1,7 @@
 // Pruebas de navegador de la página de profesores (profesores.html)
 // Los profesores NO inician sesión: reservan con la clave pública.
 const { test, expect } = require('@playwright/test');
-const { prepararPagina, crearDatos, CELDA_MARTES_BLOQUE_2 } = require('./ayudas');
-
-const ADMINISTRATIVOS = ['Mantención', 'UTP', 'Senda Previene', 'Feriado', 'Vacaciones'];
+const { prepararPagina, crearDatos, ADMINISTRATIVOS, CELDA_MARTES_BLOQUE_2 } = require('./ayudas');
 
 async function abrirProfesores(page, opciones = {}) {
     const registro = await prepararPagina(page, opciones);

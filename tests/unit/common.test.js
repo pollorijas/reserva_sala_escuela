@@ -1,7 +1,9 @@
 // Pruebas de las funciones puras de js/common.js (fechas, bloques, ocupación)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cargarScripts, evaluar } = require('./cargar');
+const fs = require('node:fs');
+const path = require('node:path');
+const { RAIZ, cargarScripts, evaluar } = require('./cargar');
 
 const c = cargarScripts('js/common.js');
 // Las constantes declaradas con const no quedan como propiedades del contexto
@@ -12,6 +14,10 @@ const bloques = [];
 for (let i = 1; i <= 8; i++) bloques.push({ id: i, numero_bloque: i, dia_semana: 'Lunes-Jueves' });
 for (let i = 1; i <= 6; i++) bloques.push({ id: 100 + i, numero_bloque: i, dia_semana: 'Viernes' });
 const semana = { fecha_inicio: '2026-06-29', fecha_fin: '2026-07-03' };
+
+// La regla de cursos permitidos para el público se lee del script SQL (fuente única)
+const sqlSeguridad = fs.readFileSync(path.join(RAIZ, 'db/seguridad.sql'), 'utf8');
+const REGLA_PUBLICA = new RegExp(sqlSeguridad.match(/curso ~ '([^']+)'/)[1]);
 
 test('calcularFecha suma días a partir del lunes', () => {
     assert.equal(c.calcularFecha('2026-06-29', 0), '2026-06-29');
@@ -103,7 +109,7 @@ test('calcularOcupacionPorDia sin semana no falla', () => {
 });
 
 test('generarOpcionesCursos: 1° a 8° Básico, letras A y B', () => {
-    const cursos = c.generarOpcionesCursos().map(x => x.valor);
+    const cursos = c.generarOpcionesCursos();
     assert.equal(cursos.length, 16);
     assert.equal(cursos[0], '1° Básico A');
     assert.equal(cursos[15], '8° Básico B');
@@ -112,16 +118,74 @@ test('generarOpcionesCursos: 1° a 8° Básico, letras A y B', () => {
 test('los cursos públicos coinciden con la regla de la base de datos (^[1-8]° Básico [AB]$)', () => {
     // Si esta prueba falla, la política de inserción pública de db/seguridad.sql
     // rechazaría reservas de profesores que el formulario sí permite.
-    const regla = /^[1-8]° Básico [AB]$/;
-    c.generarOpcionesCursos().forEach(curso => assert.match(curso.valor, regla));
+    c.generarOpcionesCursos().forEach(curso => assert.match(curso, REGLA_PUBLICA));
 });
 
 test('los cursos administrativos NO cumplen la regla pública de la base de datos', () => {
-    const regla = /^[1-8]° Básico [AB]$/;
-    CURSOS_ADMINISTRATIVOS.forEach(nombre => assert.doesNotMatch(nombre, regla));
+    CURSOS_ADMINISTRATIVOS.forEach(nombre => assert.doesNotMatch(nombre, REGLA_PUBLICA));
     assert.deepEqual([...CURSOS_ADMINISTRATIVOS], ['Mantención', 'UTP', 'Senda Previene', 'Feriado', 'Vacaciones']);
 });
 
 test('los nombres administrativos caben en el campo curso de la base de datos (varchar 25)', () => {
     CURSOS_ADMINISTRATIVOS.forEach(nombre => assert.ok(nombre.length <= 25, nombre));
+});
+
+// ---------- Ayudantes de fecha ----------
+test('fechaAISO convierte un Date al formato AAAA-MM-DD con ceros', () => {
+    assert.equal(c.fechaAISO(new Date(2026, 0, 5)), '2026-01-05');
+    assert.equal(c.fechaAISO(new Date(2026, 11, 31)), '2026-12-31');
+});
+
+test('fechaChile da el mediodía de Chile (no cambia de día por la zona horaria)', () => {
+    const fecha = c.fechaChile('2026-06-29');
+    assert.equal(c.fechaAISO(fecha), '2026-06-29');
+    assert.equal(fecha.getDay(), 1); // lunes
+});
+
+test('nombreDiaDeFecha entrega el día en español, y undefined si la fecha no es válida', () => {
+    assert.equal(c.nombreDiaDeFecha('2026-06-29'), 'Lunes');
+    assert.equal(c.nombreDiaDeFecha('2026-07-05'), 'Domingo');
+    assert.equal(c.nombreDiaDeFecha('2026-07-04'), 'Sábado');
+    assert.equal(c.nombreDiaDeFecha('basura'), undefined);
+});
+
+test('porcentajeDe redondea y no divide por cero', () => {
+    assert.equal(c.porcentajeDe(1, 3), 33);
+    assert.equal(c.porcentajeDe(2, 3), 67);
+    assert.equal(c.porcentajeDe(5, 0), 0);
+    assert.equal(c.porcentajeDe(0, 38), 0);
+});
+
+// ---------- Ayudantes de bloques ----------
+test('bloquesDelDia: 8 bloques de lunes a jueves y 6 los viernes, ordenados por número', () => {
+    assert.equal(c.bloquesDelDia(bloques, 0).length, 8);
+    assert.equal(c.bloquesDelDia(bloques, 3).length, 8);
+    const viernes = c.bloquesDelDia(bloques, 4);
+    assert.equal(viernes.length, 6);
+    assert.deepEqual(viernes.map(b => b.numero_bloque), [1, 2, 3, 4, 5, 6]);
+});
+
+test('bloquesDelDia sigue lo que define la base de datos (si el viernes tuviera un bloque 7, existe)', () => {
+    const conBloqueExtra = [...bloques, { id: 107, numero_bloque: 7, dia_semana: 'Viernes' }];
+    assert.equal(c.bloquesDelDia(conBloqueExtra, 4).length, 7);
+    assert.equal(c.obtenerBloqueParaDia(conBloqueExtra, 7, 4).id, 107);
+    assert.equal(c.calcularTotalBloquesSemana(conBloqueExtra), 8 * 4 + 7);
+});
+
+test('numeroMaximoBloque es el número de bloque más alto', () => {
+    assert.equal(c.numeroMaximoBloque(bloques), 8);
+    assert.equal(c.numeroMaximoBloque([]), 0);
+});
+
+test('buscarReserva encuentra por bloque y fecha, y devuelve undefined si está libre', () => {
+    const reservas = [{ id: 1, bloque_id: 2, fecha: '2026-06-30' }, { id: 2, bloque_id: 2, fecha: '2026-07-01' }];
+    assert.equal(c.buscarReserva(reservas, { id: 2 }, '2026-07-01').id, 2);
+    assert.equal(c.buscarReserva(reservas, { id: 2 }, '2026-07-02'), undefined);
+    assert.equal(c.buscarReserva(reservas, { id: 3 }, '2026-06-30'), undefined);
+});
+
+test('formatearFechaCorta acepta un Date y descarta valores que no son fechas', () => {
+    assert.equal(c.formatearFechaCorta(new Date(2026, 5, 29)), '29/06/2026');
+    assert.equal(c.formatearFechaCorta('texto cualquiera'), '');
+    assert.equal(c.formatearFechaCorta(undefined), '');
 });

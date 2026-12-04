@@ -1,7 +1,7 @@
 // Pruebas de la exportación (js/exportar.js) y de la numeración de semanas (js/app-admin.js)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { cargarScripts, evaluar } = require('./cargar');
+const { cargarScripts, cargarScriptsConOpciones, evaluar } = require('./cargar');
 
 // ---------- CSV ----------
 const exportar = cargarScripts('js/exportar.js');
@@ -104,4 +104,68 @@ test('semana sugerida: respeta los saltos (vacaciones) sin reiniciar la numeraci
         { numero_semana: 19, fecha_inicio: '2026-07-20' } // pausa de 2 semanas
     ]);
     assert.equal(app.calcularNumeroSemanaSugerido('2026-07-27'), 20);
+});
+
+// ---------- Corrección de semanas que no empiezan en lunes ----------
+test('validarSemanasExistentes corrige solo las semanas que no empiezan en lunes, sin releer la base', async () => {
+    const ctx = cargarScripts('js/common.js', 'js/app-comun.js', 'js/app-admin.js');
+    ctx.__acciones = [];
+    ctx.__recargas = 0;
+    evaluar(ctx, `
+        obtenerClaveAdmin = () => 'sesion';
+        llamarAdminAPI = async (accion, datos) => { __acciones.push([accion, datos]); };
+        cargarSemanas = async () => { __recargas++; };
+        listaSemanas = [
+            { id: 1, numero_semana: 1, fecha_inicio: '2026-06-29' }, // lunes: correcta
+            { id: 2, numero_semana: 2, fecha_inicio: '2026-07-08' }  // miércoles: se corrige al lunes 6
+        ];
+    `);
+
+    await evaluar(ctx, 'validarSemanasExistentes()');
+
+    assert.equal(ctx.__acciones.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(ctx.__acciones[0])), [
+        'actualizarSemana', { id: 2, fecha_inicio: '2026-07-06', fecha_fin: '2026-07-10' }
+    ]);
+    assert.equal(ctx.__recargas, 1);
+});
+
+test('validarSemanasExistentes no hace nada si no hay sesión de administrador o todas están bien', async () => {
+    const ctx = cargarScripts('js/common.js', 'js/app-comun.js', 'js/app-admin.js');
+    ctx.__acciones = [];
+    evaluar(ctx, `
+        llamarAdminAPI = async (accion) => { __acciones.push(accion); };
+        cargarSemanas = async () => { __acciones.push('recarga'); };
+        listaSemanas = [{ id: 2, numero_semana: 2, fecha_inicio: '2026-07-08' }];
+        obtenerClaveAdmin = () => '';
+    `);
+    await evaluar(ctx, 'validarSemanasExistentes()');
+    assert.deepEqual(ctx.__acciones, []); // sin sesión
+
+    evaluar(ctx, `obtenerClaveAdmin = () => 'sesion'; listaSemanas = [{ id: 1, numero_semana: 1, fecha_inicio: '2026-06-29' }]`);
+    await evaluar(ctx, 'validarSemanasExistentes()');
+    assert.deepEqual(ctx.__acciones, []); // todas empiezan en lunes
+});
+
+test('abrirModalNuevaSemana propone el próximo lunes posterior a hoy, cualquiera sea el día', () => {
+    // hoy → próximo lunes esperado
+    const casos = {
+        '2026-06-29': '2026-07-06', // lunes → el de la semana siguiente
+        '2026-06-30': '2026-07-06', // martes
+        '2026-07-03': '2026-07-06', // viernes
+        '2026-07-04': '2026-07-06', // sábado
+        '2026-07-05': '2026-07-06', // domingo → el día siguiente
+        '2026-12-30': '2027-01-04'  // cruza de año
+    };
+    for (const [hoy, esperado] of Object.entries(casos)) {
+        const campoFecha = { value: '' };
+        const campoNumero = { value: '' };
+        const ctx = cargarScriptsConOpciones({
+            elementos: { inputFechaInicio: campoFecha, inputNumeroSemana: campoNumero, modalNuevaSemana: { style: {} } }
+        }, 'js/common.js', 'js/app-comun.js', 'js/app-admin.js');
+        evaluar(ctx, `hoyISO = () => '${hoy}'; listaSemanas = []`);
+        evaluar(ctx, 'abrirModalNuevaSemana()');
+        assert.equal(campoFecha.value, esperado, `hoy ${hoy}`);
+        assert.equal(campoFecha.min, esperado);
+    }
 });

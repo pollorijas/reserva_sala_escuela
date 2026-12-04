@@ -89,10 +89,6 @@
 }
 
 @media (max-width: 480px) {
-    .info-semana-detalles {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
     .chip-semana {
         min-width: 108px;
     }

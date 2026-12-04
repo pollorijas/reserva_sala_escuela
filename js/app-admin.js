@@ -26,6 +26,11 @@ registrarApp({
     onLibre: abrirModalRegistro,
     onOcupada: abrirModalEdicion,
     actualizarInfoSemana,
+    alAbrirRegistro: () => {
+        // El formulario se comparte con la edición: aquí se crea una reserva nueva
+        document.getElementById('reservaId').value = '';
+        document.getElementById('btnLiberar').style.display = 'none';
+    },
     mensajeSinSemanas: 'No hay semanas creadas. Use "Nueva Semana" para comenzar.',
     cursosAdministrativos: true // también ve Mantención, UTP, Senda Previene, Feriado y Vacaciones
 });
@@ -43,8 +48,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     document.getElementById('btnLiberar').onclick = liberarBloque;
     document.getElementById('inputFechaInicio').onchange = actualizarNumeroSemanaSugerido;
 
-    // Validar semanas existentes (para corregir fechas si es necesario)
-    setTimeout(validarSemanasExistentes, 2000);
+    // Corregir semanas que no empiecen en lunes (si ya hay una sesión de administrador)
+    validarSemanasExistentes();
 });
 
 // ============================================================
@@ -53,16 +58,8 @@ document.addEventListener('DOMContentLoaded', async function() {
 
 // Fecha de la última reserva registrada en la semana, o 'N/A' si no hay
 function textoUltimaReserva() {
-    let fechaMax = null;
-
-    reservas.forEach(reserva => {
-        const fechaReserva = new Date(reserva.fecha + 'T12:00:00-03:00');
-        if (!isNaN(fechaReserva.getTime()) && (!fechaMax || fechaReserva > fechaMax)) {
-            fechaMax = fechaReserva;
-        }
-    });
-
-    return fechaMax ? formatearFechaCorta(fechaMax) : 'N/A';
+    const ultima = reservas.reduce((maxima, r) => (r.fecha > maxima ? r.fecha : maxima), '');
+    return ultima ? formatearFechaCorta(ultima) : 'N/A';
 }
 
 function actualizarInfoSemana() {
@@ -137,7 +134,6 @@ function abrirModalEdicion(reserva, bloque, dia, nombreDia) {
 
     document.getElementById('btnLiberar').style.display = 'inline-block';
 
-    reservaSeleccionada = reserva;
     document.getElementById('modalRegistro').style.display = 'block';
 }
 
@@ -222,16 +218,8 @@ function actualizarNumeroSemanaSugerido() {
 }
 
 function abrirModalNuevaSemana() {
-    // Encontrar el próximo lunes
-    const hoy = new Date();
-    const diasHastaLunes = (1 - hoy.getDay() + 7) % 7;
-    const proximoLunes = new Date(hoy);
-    proximoLunes.setDate(hoy.getDate() + (diasHastaLunes === 0 ? 7 : diasHastaLunes));
-
-    const year = proximoLunes.getFullYear();
-    const month = String(proximoLunes.getMonth() + 1).padStart(2, '0');
-    const day = String(proximoLunes.getDate()).padStart(2, '0');
-    const fechaProximoLunes = `${year}-${month}-${day}`;
+    // El próximo lunes estrictamente posterior a hoy (si hoy es lunes, el de la semana siguiente)
+    const fechaProximoLunes = obtenerLunesSemana(calcularFecha(hoyISO(), 7));
 
     document.getElementById('inputFechaInicio').value = fechaProximoLunes;
     document.getElementById('inputFechaInicio').min = fechaProximoLunes;
@@ -273,41 +261,27 @@ async function crearNuevaSemana(e) {
     }
 }
 
-// Validar que las semanas existentes empiecen en lunes.
-// Requiere sesión de administrador; si aún no se ha ingresado la
-// contraseña, simplemente se omite (se reintenta al recargar).
+// Corrige las semanas que no empiecen en lunes (usa las ya cargadas en listaSemanas).
+// Requiere sesión de administrador; si aún no se ha ingresado la contraseña,
+// simplemente se omite (se reintenta al recargar la página).
 async function validarSemanasExistentes() {
     if (!obtenerClaveAdmin()) return;
 
-    const { data: semanas, error } = await supabaseDB
-        .from('semanas')
-        .select('*');
-
-    if (error) {
-        console.error('Error validando semanas:', error);
-        return;
-    }
-
+    const incorrectas = listaSemanas.filter(semana => fechaChile(semana.fecha_inicio).getDay() !== 1);
     let semanasCorregidas = 0;
 
-    for (const semana of semanas) {
-        const fechaInicio = new Date(semana.fecha_inicio + 'T12:00:00-03:00');
-        const diaSemanaInicio = fechaInicio.getDay();
+    for (const semana of incorrectas) {
+        const fechaInicioCorregida = obtenerLunesSemana(semana.fecha_inicio);
 
-        if (diaSemanaInicio !== 1) {
-            const fechaInicioCorregida = obtenerLunesSemana(semana.fecha_inicio);
-            const fechaFinCorregida = obtenerViernesSemana(fechaInicioCorregida);
-
-            try {
-                await llamarAdminAPI('actualizarSemana', {
-                    id: semana.id,
-                    fecha_inicio: fechaInicioCorregida,
-                    fecha_fin: fechaFinCorregida
-                });
-                semanasCorregidas++;
-            } catch (updateError) {
-                console.error('Error corrigiendo semana:', updateError);
-            }
+        try {
+            await llamarAdminAPI('actualizarSemana', {
+                id: semana.id,
+                fecha_inicio: fechaInicioCorregida,
+                fecha_fin: obtenerViernesSemana(fechaInicioCorregida)
+            });
+            semanasCorregidas++;
+        } catch (error) {
+            console.error('Error corrigiendo semana:', error);
         }
     }
 
@@ -349,7 +323,7 @@ async function guardarNotasSemana(e) {
         await llamarAdminAPI('actualizarNotas', { id: parseInt(semanaId), notas: nuevasNotas || null });
         cerrarModalEditarNotas();
         semanaActual.notas = nuevasNotas || null;
-        await cargarReservasSemana(semanaActual.id);
+        actualizarInfoSemana();
         mostrarExito('Notas actualizadas exitosamente');
     } catch (error) {
         console.error('Error actualizando notas:', error);
@@ -370,7 +344,7 @@ async function eliminarNotasSemana() {
                 await llamarAdminAPI('actualizarNotas', { id: parseInt(semanaId), notas: null });
                 cerrarModalEditarNotas();
                 semanaActual.notas = null;
-                await cargarReservasSemana(semanaActual.id);
+                actualizarInfoSemana();
                 mostrarExito('Notas eliminadas exitosamente');
             } catch (error) {
                 console.error('Error eliminando notas:', error);

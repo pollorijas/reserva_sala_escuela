@@ -10,55 +10,87 @@ const supabaseDB = window.supabase.createClient(supabaseUrl, supabaseKey);
 // ============================================================
 const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
-const BLOQUES_POR_DIA = { 'Lunes': 8, 'Martes': 8, 'Miércoles': 8, 'Jueves': 8, 'Viernes': 6 };
+// Nombres indexados como Date.getDay() (el domingo es 0)
+const NOMBRES_DIA_JS = ['Domingo', ...DIAS_SEMANA, 'Sábado'];
+// Color del encabezado de los PDF (exportar.js e informe.js)
+const COLOR_PDF_ENCABEZADO = [51, 65, 92];
 
-// Total real de bloques reservables en la semana, según los bloques
-// definidos en la base de datos (4 días Lunes-Jueves + Viernes)
+// ============================================================
+// Bloques del horario
+// La estructura (cuántos bloques tiene cada día) viene de la tabla "bloques"
+// de la base de datos: una fila por bloque, de tipo 'Lunes-Jueves' o 'Viernes'.
+// ============================================================
+
+// Bloques de un día (0 = lunes ... 4 = viernes), ordenados por número
+function bloquesDelDia(bloques, diaIndex) {
+    const tipo = diaIndex === 4 ? 'Viernes' : 'Lunes-Jueves';
+    return bloques
+        .filter(b => b.dia_semana === tipo)
+        .sort((a, b) => a.numero_bloque - b.numero_bloque);
+}
+
+// Bloque con ese número en ese día, o null si ese día no lo tiene
+function obtenerBloqueParaDia(bloques, numeroBloque, diaIndex) {
+    return bloquesDelDia(bloques, diaIndex).find(b => b.numero_bloque === numeroBloque) || null;
+}
+
+// Número de bloque más alto de cualquier día (filas de la tabla del horario)
+function numeroMaximoBloque(bloques) {
+    return bloques.reduce((maximo, b) => Math.max(maximo, b.numero_bloque), 0);
+}
+
+// Total de bloques reservables en la semana
 function calcularTotalBloquesSemana(bloques) {
-    if (!Array.isArray(bloques) || bloques.length === 0) return 0;
-    const bloquesLJ = bloques.filter(b => b.dia_semana === 'Lunes-Jueves').length;
-    const bloquesV = bloques.filter(b => b.dia_semana === 'Viernes').length;
-    return bloquesLJ * 4 + bloquesV;
+    if (!Array.isArray(bloques)) return 0;
+    return DIAS_SEMANA.reduce((total, _, dia) => total + bloquesDelDia(bloques, dia).length, 0);
+}
+
+// Reserva de un bloque en una fecha (AAAA-MM-DD), o undefined si está libre
+function buscarReserva(reservas, bloque, fecha) {
+    return reservas.find(r => r.bloque_id === bloque.id && r.fecha === fecha);
 }
 
 // ============================================================
 // Utilidades de fechas (zona horaria de Chile)
 // ============================================================
+
+// Fecha AAAA-MM-DD como Date a las 12:00 de Chile: el mediodía evita que un
+// cambio de zona horaria o de horario de verano la lleve al día anterior o siguiente
+function fechaChile(fechaISO) {
+    return new Date(fechaISO + 'T12:00:00-03:00');
+}
+
+// Date → 'AAAA-MM-DD' con el día local
+function fechaAISO(fecha) {
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${fecha.getFullYear()}-${mes}-${dia}`;
+}
+
+// Nombre del día de la semana ('Martes') de una fecha AAAA-MM-DD; undefined si no es válida
+function nombreDiaDeFecha(fechaISO) {
+    return NOMBRES_DIA_JS[fechaChile(fechaISO).getDay()];
+}
+
+// Porcentaje entero de una parte sobre un total (0 si el total es 0)
+function porcentajeDe(parte, total) {
+    return total > 0 ? Math.round(parte / total * 100) : 0;
+}
+
+// Acepta 'AAAA-MM-DD' o un Date; devuelve 'dd/mm/aaaa' (vacío si no es una fecha válida)
 function formatearFechaCorta(fechaInput) {
     if (!fechaInput) return '';
 
     let fecha;
+    if (fechaInput instanceof Date) fecha = fechaInput;
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(fechaInput)) fecha = fechaChile(fechaInput);
+    else fecha = new Date(fechaInput);
 
-    try {
-        if (typeof fechaInput === 'string' && fechaInput.match(/^\d{4}-\d{2}-\d{2}$/)) {
-            fecha = new Date(fechaInput + 'T12:00:00-03:00');
-        } else if (fechaInput instanceof Date) {
-            fecha = fechaInput;
-        } else if (typeof fechaInput === 'string') {
-            fecha = new Date(fechaInput);
-            if (isNaN(fecha.getTime()) && fechaInput.includes('/')) {
-                const partes = fechaInput.split('/');
-                if (partes.length === 3) {
-                    fecha = new Date(partes[2], partes[1] - 1, partes[0]);
-                }
-            }
-        } else if (typeof fechaInput === 'number') {
-            fecha = new Date(fechaInput);
-        } else {
-            return '';
-        }
+    if (isNaN(fecha.getTime())) return '';
 
-        if (isNaN(fecha.getTime())) return '';
-
-        const dia = fecha.getDate().toString().padStart(2, '0');
-        const mes = (fecha.getMonth() + 1).toString().padStart(2, '0');
-        const anio = fecha.getFullYear();
-
-        return `${dia}/${mes}/${anio}`;
-    } catch (error) {
-        console.error('Error formateando fecha:', error, 'Input:', fechaInput);
-        return '';
-    }
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    return `${dia}/${mes}/${fecha.getFullYear()}`;
 }
 
 // Fecha corta sin año (para chips y pestañas): dd/mm
@@ -70,48 +102,34 @@ function formatearDiaMes(fechaString) {
 function formatearFecha(fechaString) {
     if (!fechaString) return '';
 
+    const fecha = fechaChile(fechaString);
+    if (isNaN(fecha.getTime())) return '';
+
+    const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+
     try {
-        const fecha = new Date(fechaString + 'T12:00:00-03:00');
-        if (isNaN(fecha.getTime())) return '';
-
-        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-
-        try {
-            return new Intl.DateTimeFormat('es-CL', options).format(fecha);
-        } catch (e) {
-            const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-            const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-                'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-            return `${dias[fecha.getDay()]} ${fecha.getDate()} de ${meses[fecha.getMonth()]} de ${fecha.getFullYear()}`;
-        }
-    } catch (error) {
-        console.error('Error en formatearFecha:', error);
-        return '';
+        return new Intl.DateTimeFormat('es-CL', opciones).format(fecha);
+    } catch (e) {
+        // Navegador sin datos del idioma es-CL
+        const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+            'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        return `${NOMBRES_DIA_JS[fecha.getDay()].toLowerCase()} ${fecha.getDate()} de ${meses[fecha.getMonth()]} de ${fecha.getFullYear()}`;
     }
 }
 
 function calcularFecha(fechaInicio, dia) {
     if (!fechaInicio) return '';
 
-    const fecha = new Date(fechaInicio + 'T12:00:00-03:00');
+    const fecha = fechaChile(fechaInicio);
     fecha.setDate(fecha.getDate() + dia);
-
-    const year = fecha.getFullYear();
-    const month = String(fecha.getMonth() + 1).padStart(2, '0');
-    const day = String(fecha.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return fechaAISO(fecha);
 }
 
 function obtenerLunesSemana(fecha) {
-    const fechaObj = new Date(fecha + 'T12:00:00-03:00');
+    const fechaObj = fechaChile(fecha);
     const diaSemana = fechaObj.getDay();
-    const diferencia = diaSemana === 0 ? -6 : 1 - diaSemana;
-    fechaObj.setDate(fechaObj.getDate() + diferencia);
-
-    const year = fechaObj.getFullYear();
-    const month = String(fechaObj.getMonth() + 1).padStart(2, '0');
-    const day = String(fechaObj.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    fechaObj.setDate(fechaObj.getDate() + (diaSemana === 0 ? -6 : 1 - diaSemana));
+    return fechaAISO(fechaObj);
 }
 
 function obtenerViernesSemana(fechaInicio) {
@@ -119,11 +137,7 @@ function obtenerViernesSemana(fechaInicio) {
 }
 
 function hoyISO() {
-    const hoy = new Date();
-    const year = hoy.getFullYear();
-    const month = String(hoy.getMonth() + 1).padStart(2, '0');
-    const day = String(hoy.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return fechaAISO(new Date());
 }
 
 // ============================================================
@@ -376,10 +390,14 @@ const _estadoHorario = {
     diaMovil: 0
 };
 
-function obtenerBloqueParaDia(bloques, numeroBloque, diaIndex) {
-    if (diaIndex === 4 && numeroBloque > BLOQUES_POR_DIA['Viernes']) return null;
-    const tipo = diaIndex === 4 ? 'Viernes' : 'Lunes-Jueves';
-    return bloques.find(b => b.numero_bloque === numeroBloque && b.dia_semana === tipo) || null;
+// Curso y profesor de una reserva como dos <span> (texto plano, nunca HTML)
+function crearSpansReserva(reserva) {
+    return [['curso', reserva.curso], ['profesor', reserva.profesor]].map(([clase, texto]) => {
+        const span = document.createElement('span');
+        span.className = clase;
+        span.textContent = texto;
+        return span;
+    });
 }
 
 // parametros: { bloques, reservas, semana, onLibre(bloque, diaIndex, nombreDia), onOcupada(reserva, bloque, diaIndex, nombreDia) }
@@ -392,7 +410,7 @@ function renderizarHorario(parametros) {
     for (let d = 0; d < 5; d++) {
         if (calcularFecha(parametros.semana.fecha_inicio, d) === hoy) diaHoy = d;
     }
-    _estadoHorario.diaMovil = diaHoy >= 0 ? diaHoy : Math.min(_estadoHorario.diaMovil, 4);
+    if (diaHoy >= 0) _estadoHorario.diaMovil = diaHoy;
 
     renderizarTablaEscritorio();
     renderizarVistaMovil();
@@ -410,7 +428,7 @@ function renderizarTablaEscritorio() {
         return;
     }
 
-    for (let bloqueNum = 1; bloqueNum <= 8; bloqueNum++) {
+    for (let bloqueNum = 1; bloqueNum <= numeroMaximoBloque(bloques); bloqueNum++) {
         const fila = document.createElement('tr');
 
         const celdaBloque = document.createElement('td');
@@ -419,7 +437,7 @@ function renderizarTablaEscritorio() {
         fila.appendChild(celdaBloque);
 
         const celdaHorario = document.createElement('td');
-        const bloqueLJ = bloques.find(b => b.numero_bloque === bloqueNum && b.dia_semana === 'Lunes-Jueves');
+        const bloqueLJ = obtenerBloqueParaDia(bloques, bloqueNum, 0);
         celdaHorario.textContent = bloqueLJ ? `${bloqueLJ.hora_inicio} - ${bloqueLJ.hora_fin}` : '-';
         fila.appendChild(celdaHorario);
 
@@ -430,23 +448,14 @@ function renderizarTablaEscritorio() {
 
             if (bloque) {
                 const fecha = calcularFecha(semana.fecha_inicio, dia);
-                const reserva = reservas.find(r => r.bloque_id === bloque.id && r.fecha === fecha);
+                const reserva = buscarReserva(reservas, bloque, fecha);
 
                 if (reserva) {
                     celdaDia.className = 'bloque-ocupado';
                     const info = document.createElement('div');
                     info.className = 'info-reserva';
 
-                    const curso = document.createElement('span');
-                    curso.className = 'curso';
-                    curso.textContent = reserva.curso;
-
-                    const profesor = document.createElement('span');
-                    profesor.className = 'profesor';
-                    profesor.textContent = reserva.profesor;
-
-                    info.appendChild(curso);
-                    info.appendChild(profesor);
+                    info.append(...crearSpansReserva(reserva));
                     celdaDia.appendChild(info);
 
                     celdaDia.title = `Curso: ${reserva.curso}\nProfesor: ${reserva.profesor}\nActividad: ${reserva.actividad || 'Ninguna'}`;
@@ -517,21 +526,17 @@ function renderizarVistaMovil() {
 
     const dia = _estadoHorario.diaMovil;
     const nombreDia = DIAS_SEMANA[dia];
-    const bloquesDelDia = BLOQUES_POR_DIA[nombreDia];
+    const fecha = calcularFecha(semana.fecha_inicio, dia);
 
-    for (let bloqueNum = 1; bloqueNum <= bloquesDelDia; bloqueNum++) {
-        const bloque = obtenerBloqueParaDia(bloques, bloqueNum, dia);
-        if (!bloque) continue;
-
-        const fecha = calcularFecha(semana.fecha_inicio, dia);
-        const reserva = reservas.find(r => r.bloque_id === bloque.id && r.fecha === fecha);
+    bloquesDelDia(bloques, dia).forEach(bloque => {
+        const reserva = buscarReserva(reservas, bloque, fecha);
 
         const tarjeta = document.createElement('div');
         tarjeta.className = 'tarjeta-bloque ' + (reserva ? 'ocupado' : 'libre');
 
         const hora = document.createElement('div');
         hora.className = 'bloque-hora';
-        hora.innerHTML = `<span class="numero">Bloque ${bloqueNum}</span><span class="horas">${bloque.hora_inicio}<br>${bloque.hora_fin}</span>`;
+        hora.innerHTML = `<span class="numero">Bloque ${bloque.numero_bloque}</span><span class="horas">${bloque.hora_inicio}<br>${bloque.hora_fin}</span>`;
 
         const detalle = document.createElement('div');
         detalle.className = 'bloque-detalle';
@@ -540,16 +545,7 @@ function renderizarVistaMovil() {
         accion.className = 'bloque-accion';
 
         if (reserva) {
-            const curso = document.createElement('span');
-            curso.className = 'curso';
-            curso.textContent = reserva.curso;
-
-            const profesor = document.createElement('span');
-            profesor.className = 'profesor';
-            profesor.textContent = reserva.profesor;
-
-            detalle.appendChild(curso);
-            detalle.appendChild(profesor);
+            detalle.append(...crearSpansReserva(reserva));
             accion.textContent = '›';
             tarjeta.onclick = () => onOcupada(reserva, bloque, dia, nombreDia);
         } else {
@@ -562,7 +558,7 @@ function renderizarVistaMovil() {
         tarjeta.appendChild(detalle);
         tarjeta.appendChild(accion);
         lista.appendChild(tarjeta);
-    }
+    });
 
     contenedor.appendChild(lista);
 }
@@ -577,21 +573,12 @@ function calcularOcupacionPorDia(bloques, reservas, semana) {
     if (!semana) return { porDia: ocupacion, maxOcupacion };
 
     DIAS_SEMANA.forEach((dia, index) => {
-        let bloquesDia = 0;
-        let ocupadosDia = 0;
+        const bloquesDia = bloquesDelDia(bloques, index);
+        const fecha = calcularFecha(semana.fecha_inicio, index);
+        const ocupadosDia = bloquesDia.filter(bloque => buscarReserva(reservas, bloque, fecha)).length;
 
-        for (let bloqueNum = 1; bloqueNum <= 8; bloqueNum++) {
-            const bloque = obtenerBloqueParaDia(bloques, bloqueNum, index);
-            if (bloque) {
-                bloquesDia++;
-                const fecha = calcularFecha(semana.fecha_inicio, index);
-                const reserva = reservas.find(r => r.bloque_id === bloque.id && r.fecha === fecha);
-                if (reserva) ocupadosDia++;
-            }
-        }
-
-        const porcentajeDia = bloquesDia > 0 ? Math.round((ocupadosDia / bloquesDia) * 100) : 0;
-        ocupacion[dia] = { ocupados: ocupadosDia, total: bloquesDia, porcentaje: porcentajeDia };
+        const porcentajeDia = porcentajeDe(ocupadosDia, bloquesDia.length);
+        ocupacion[dia] = { ocupados: ocupadosDia, total: bloquesDia.length, porcentaje: porcentajeDia };
 
         if (porcentajeDia > maxOcupacion.porcentaje) {
             maxOcupacion = { dia, porcentaje: porcentajeDia };
@@ -609,19 +596,13 @@ function calcularOcupacionPorDia(bloques, reservas, semana) {
 // sala por mantención, actividades internas, feriados, etc.)
 const CURSOS_ADMINISTRATIVOS = ['Mantención', 'UTP', 'Senda Previene', 'Feriado', 'Vacaciones'];
 
+// Cursos de 1° a 8° Básico, letras A y B ('1° Básico A', ..., '8° Básico B').
+// Coincide con la regla de la base de datos: ^[1-8]° Básico [AB]$
 function generarOpcionesCursos() {
     const cursos = [];
-    const letras = ['A', 'B'];
-
     for (let nivel = 1; nivel <= 8; nivel++) {
-        letras.forEach(letra => {
-            cursos.push({
-                valor: `${nivel}° Básico ${letra}`,
-                texto: `${nivel}° Básico ${letra}`
-            });
-        });
+        ['A', 'B'].forEach(letra => cursos.push(`${nivel}° Básico ${letra}`));
     }
-
     return cursos;
 }
 
@@ -640,7 +621,7 @@ function cargarCursosEnSelect(selectElement, cursoSeleccionado = '', incluirAdmi
 
     const grupoCursos = document.createElement('optgroup');
     grupoCursos.label = 'Cursos';
-    generarOpcionesCursos().forEach(curso => grupoCursos.appendChild(crearOpcion(curso.valor)));
+    generarOpcionesCursos().forEach(curso => grupoCursos.appendChild(crearOpcion(curso)));
     selectElement.appendChild(grupoCursos);
 
     if (incluirAdministrativos) {
@@ -649,17 +630,6 @@ function cargarCursosEnSelect(selectElement, cursoSeleccionado = '', incluirAdmi
         CURSOS_ADMINISTRATIVOS.forEach(nombre => grupoAdmin.appendChild(crearOpcion(nombre)));
         selectElement.appendChild(grupoAdmin);
     }
-}
-
-function inicializarSelectsCursos() {
-    const selectsCurso = document.querySelectorAll('#inputCurso, #inputCursoEditar');
-
-    selectsCurso.forEach(select => {
-        if (select && !select.hasAttribute('data-inicializado')) {
-            cargarCursosEnSelect(select);
-            select.setAttribute('data-inicializado', 'true');
-        }
-    });
 }
 
 // ============================================================
@@ -671,8 +641,4 @@ document.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
         e.preventDefault();
     }
-});
-
-document.addEventListener('DOMContentLoaded', function() {
-    inicializarSelectsCursos();
 });

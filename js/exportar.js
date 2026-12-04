@@ -1,6 +1,6 @@
 // ============================================================
 // Exportación de datos de la semana (CSV y PDF)
-// Requiere las variables globales de app-admin.js:
+// Requiere las variables globales de app-comun.js:
 // semanaActual, bloques
 // ============================================================
 
@@ -36,11 +36,8 @@ async function exportarDatos() {
     let csv = 'Día,Fecha,Bloque,Horario,Curso,Profesor,Actividad,Observaciones\n';
 
     reservasCompletas.forEach(reserva => {
-        const fecha = new Date(reserva.fecha + 'T12:00:00-03:00');
-        const diaSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][fecha.getDay()];
-
         csv += [
-            diaSemana,
+            nombreDiaDeFecha(reserva.fecha),
             reserva.fecha,
             reserva.bloques.numero_bloque,
             `${reserva.bloques.hora_inicio} - ${reserva.bloques.hora_fin}`,
@@ -99,7 +96,7 @@ async function exportarPDFSemana() {
         const margin = 12;
 
         // ----- Encabezado -----
-        doc.setFillColor(51, 65, 92);
+        doc.setFillColor(...COLOR_PDF_ENCABEZADO);
         doc.rect(0, 0, pageWidth, 24, 'F');
 
         doc.setTextColor(255, 255, 255);
@@ -131,8 +128,8 @@ async function exportarPDFSemana() {
         const cuerpo = [];
         const estados = [];
 
-        for (let bloqueNum = 1; bloqueNum <= 8; bloqueNum++) {
-            const bloqueLJ = bloques.find(b => b.numero_bloque === bloqueNum && b.dia_semana === 'Lunes-Jueves');
+        for (let bloqueNum = 1; bloqueNum <= numeroMaximoBloque(bloques); bloqueNum++) {
+            const bloqueLJ = obtenerBloqueParaDia(bloques, bloqueNum, 0);
             if (!bloqueLJ) continue;
 
             const fila = [`Bloque ${bloqueNum}\n${bloqueLJ.hora_inicio} - ${bloqueLJ.hora_fin}`];
@@ -148,7 +145,7 @@ async function exportarPDFSemana() {
                 }
 
                 const fecha = calcularFecha(semanaActual.fecha_inicio, dia);
-                const reserva = reservasSemana.find(r => r.bloque_id === bloque.id && r.fecha === fecha);
+                const reserva = buscarReserva(reservasSemana, bloque, fecha);
 
                 if (reserva) {
                     // Se deja bastante margen (150 caracteres) porque la celda usa
@@ -173,7 +170,7 @@ async function exportarPDFSemana() {
 
         doc.autoTable({
             startY: inicioTablaY,
-            head: [['Bloque / Horario', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes']],
+            head: [['Bloque / Horario', ...DIAS_SEMANA]],
             body: cuerpo,
             margin: { left: margin, right: margin },
             theme: 'grid',
@@ -188,7 +185,7 @@ async function exportarPDFSemana() {
                 overflow: 'linebreak'
             },
             headStyles: {
-                fillColor: [51, 65, 92],
+                fillColor: COLOR_PDF_ENCABEZADO,
                 textColor: [255, 255, 255],
                 fontStyle: 'bold',
                 fontSize: 9
@@ -227,7 +224,7 @@ async function exportarPDFSemana() {
         const finTablaY = doc.lastAutoTable.finalY + 7;
         const bloquesTotales = calcularTotalBloquesSemana(bloques);
         const ocupados = reservasSemana.length;
-        const porcentaje = bloquesTotales > 0 ? Math.round((ocupados / bloquesTotales) * 100) : 0;
+        const porcentaje = porcentajeDe(ocupados, bloquesTotales);
 
         // Leyenda de colores
         doc.setFillColor(227, 246, 234);

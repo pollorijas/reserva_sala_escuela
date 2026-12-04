@@ -170,14 +170,18 @@ test('leerDatosFormularioReserva limpia espacios y convierte el bloque a número
     });
 });
 
+// Elementos del formulario de reserva que usa abrirModalRegistro
+function elementosFormulario() {
+    return {
+        bloqueSeleccionado: { value: '' }, fechaSeleccionada: { value: '' },
+        tituloModalRegistro: { textContent: '' }, formRegistro: { reset() {} },
+        inputCurso: {}, modalRegistro: { style: {} }
+    };
+}
+
 test('abrirModalRegistro: el administrador ve los cursos administrativos y el profesor no', () => {
     for (const [cursosAdministrativos, esperado] of [[true, true], [false, false]]) {
-        const elementos = {
-            bloqueSeleccionado: { value: '' }, fechaSeleccionada: { value: '' },
-            tituloModalRegistro: { textContent: '' }, formRegistro: { reset() {} },
-            inputCurso: {}, reservaId: { value: 'viejo' }, btnLiberar: { style: {} },
-            modalRegistro: { style: {} }
-        };
+        const elementos = elementosFormulario();
         const ctx = crearApp({ elementos });
         ctx.__opciones = [];
         evaluar(ctx, 'cargarCursosEnSelect = (select, seleccionado, incluirAdmin) => __opciones.push(incluirAdmin)');
@@ -191,35 +195,75 @@ test('abrirModalRegistro: el administrador ve los cursos administrativos y el pr
         assert.equal(elementos.bloqueSeleccionado.value, 2);
         assert.equal(elementos.fechaSeleccionada.value, '2026-06-30'); // martes de la semana 18
         assert.match(elementos.tituloModalRegistro.textContent, /Registrar Uso - Martes Bloque 2/);
-        assert.equal(elementos.reservaId.value, '');
-        assert.equal(elementos.btnLiberar.style.display, 'none');
         assert.equal(elementos.modalRegistro.style.display, 'block');
     }
 });
 
-test('abrirModalRegistro funciona en la página de profesores, que no tiene reservaId ni btnLiberar', () => {
-    const modal = { style: {} };
-    const elementos = {
-        bloqueSeleccionado: { value: '' }, fechaSeleccionada: { value: '' },
-        tituloModalRegistro: { textContent: '' }, formRegistro: { reset() {} },
-        inputCurso: {}, modalRegistro: modal, reservaId: null, btnLiberar: null
-    };
-    const ctx = crearApp({ elementos: new Proxy(elementos, { get: (o, k) => o[k] || undefined }) });
+test('abrirModalRegistro llama al gancho alAbrirRegistro de la página, si lo tiene', () => {
+    const elementos = elementosFormulario();
+    const ctx = crearApp({ elementos });
+    ctx.__llamadas = [];
+    evaluar(ctx, 'cargarCursosEnSelect = () => {}');
+    ctx.__config = { ...appBase, alAbrirRegistro: () => ctx.__llamadas.push('gancho') };
+    evaluar(ctx, 'registrarApp(__config)');
+    evaluar(ctx, `semanaActual = ${JSON.stringify(semanas[2])}`);
+
+    evaluar(ctx, `abrirModalRegistro(${JSON.stringify(bloques[0])}, 0, 'Lunes')`);
+
+    assert.deepEqual(ctx.__llamadas, ['gancho']);
+    assert.equal(elementos.modalRegistro.style.display, 'block');
+});
+
+test('abrirModalRegistro funciona sin gancho (página de profesores)', () => {
+    const elementos = elementosFormulario();
+    const ctx = crearApp({ elementos });
     evaluar(ctx, 'cargarCursosEnSelect = () => {}');
     ctx.__config = { ...appBase };
     evaluar(ctx, 'registrarApp(__config)');
     evaluar(ctx, `semanaActual = ${JSON.stringify(semanas[2])}`);
     evaluar(ctx, `abrirModalRegistro(${JSON.stringify(bloques[0])}, 0, 'Lunes')`);
-    assert.equal(modal.style.display, 'block');
+    assert.equal(elementos.modalRegistro.style.display, 'block');
 });
 
-test('cerrarModal oculta el formulario, lo limpia y olvida la reserva seleccionada', () => {
+test('cerrarModal oculta el formulario y lo limpia', () => {
     const modal = { style: { display: 'block' } };
     let reiniciado = false;
     const ctx = crearApp({ elementos: { modalRegistro: modal, formRegistro: { reset: () => { reiniciado = true; } } } });
-    evaluar(ctx, 'reservaSeleccionada = { id: 5 }');
     evaluar(ctx, 'cerrarModal()');
     assert.equal(modal.style.display, 'none');
     assert.equal(reiniciado, true);
-    assert.equal(evaluar(ctx, 'reservaSeleccionada'), null);
+});
+
+// ---------- Inicio de la página ----------
+test('iniciarApp pide semanas sin esperar a los bloques, y dibuja el horario con los bloques ya cargados', async () => {
+    const eventos = [];
+    const ctx = cargarScriptsConOpciones({ tablas: { bloques, semanas: [...semanas].reverse(), reservas: [] } },
+        'js/common.js', 'js/app-comun.js');
+    ctx.setTimeout = setTimeout;
+    ctx.__eventos = eventos;
+    evaluar(ctx, `
+        hoyISO = () => '2026-06-30';
+        inicializarSelectorSemanas = () => {};
+        renderizarHorario = () => { __eventos.push('dibujo con ' + bloques.length + ' bloques'); };
+
+        // Los bloques tardan en responder: si las semanas esperaran a que lleguen, se pedirían después
+        const _from = supabaseDB.from.bind(supabaseDB);
+        supabaseDB.from = (tabla) => {
+            __eventos.push('pide ' + tabla);
+            const consulta = _from(tabla);
+            if (tabla !== 'bloques') return consulta;
+            return { select: () => ({ order: () => ({ order: () => new Promise(resolver => setTimeout(() => {
+                __eventos.push('responden bloques');
+                consulta.then(resolver);
+            }, 20)) }) }) };
+        };
+    `);
+    ctx.__config = { ...appBase };
+    evaluar(ctx, 'registrarApp(__config)');
+
+    await evaluar(ctx, 'iniciarApp()');
+
+    assert.ok(eventos.indexOf('pide semanas') < eventos.indexOf('responden bloques'),
+        `las semanas se pidieron después de que respondieran los bloques: ${eventos.join(' > ')}`);
+    assert.equal(eventos[eventos.length - 1], 'dibujo con 14 bloques');
 });

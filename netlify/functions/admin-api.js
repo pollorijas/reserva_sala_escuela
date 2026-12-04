@@ -82,6 +82,9 @@ function filtrarCampos(objeto, permitidos) {
     return limpio;
 }
 
+// Campos de una reserva que el administrador puede escribir
+const CAMPOS_RESERVA = ['semana_id', 'bloque_id', 'curso', 'profesor', 'actividad', 'observaciones', 'fecha'];
+
 function idValido(valor) {
     if (typeof valor === 'number' && Number.isInteger(valor) && valor > 0) return valor;
     if (typeof valor === 'string' && /^\d+$/.test(valor)) return parseInt(valor, 10);
@@ -163,9 +166,7 @@ exports.handler = async (event) => {
                 // A diferencia de la inserción pública (limitada a cursos de 1° a 8°),
                 // el administrador puede crear también reservas de uso administrativo
                 // (Mantención, UTP, Feriado, etc.)
-                const reserva = filtrarCampos(datos, [
-                    'semana_id', 'bloque_id', 'curso', 'profesor', 'actividad', 'observaciones', 'fecha'
-                ]);
+                const reserva = filtrarCampos(datos, CAMPOS_RESERVA);
                 if (!reserva.semana_id || !reserva.bloque_id || !reserva.curso || !reserva.profesor || !reserva.fecha) {
                     return respuesta(400, { error: 'Faltan datos de la reserva.' });
                 }
@@ -176,9 +177,7 @@ exports.handler = async (event) => {
             case 'actualizarReserva': {
                 const id = idValido(datos.id);
                 if (!id) return respuesta(400, { error: 'Identificador de reserva inválido.' });
-                const campos = filtrarCampos(datos, [
-                    'semana_id', 'bloque_id', 'curso', 'profesor', 'actividad', 'observaciones', 'fecha'
-                ]);
+                const campos = filtrarCampos(datos, CAMPOS_RESERVA);
                 if (Object.keys(campos).length === 0) {
                     return respuesta(400, { error: 'No hay campos para actualizar.' });
                 }

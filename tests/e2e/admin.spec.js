@@ -1,8 +1,6 @@
 // Pruebas de navegador del panel de administradores (admin.html)
 const { test, expect } = require('@playwright/test');
-const { prepararPagina, parsearCSV, leerDescarga, CLAVE_ADMIN, CELDA_MARTES_BLOQUE_2 } = require('./ayudas');
-
-const ADMINISTRATIVOS = ['Mantención', 'UTP', 'Senda Previene', 'Feriado', 'Vacaciones'];
+const { prepararPagina, parsearCSV, leerDescarga, CLAVE_ADMIN, ADMINISTRATIVOS, CELDA_MARTES_BLOQUE_2 } = require('./ayudas');
 
 async function abrirAdmin(page, opciones = {}) {
     const registro = await prepararPagina(page, { sesionAdmin: true, ...opciones });
@@ -110,6 +108,26 @@ test.describe('Horario y reservas', () => {
         const accion = registro.acciones.find(a => a.accion === 'crearReserva');
         expect(accion.datos.curso).toBe('Feriado');
         expect(registro.posts).toHaveLength(0);
+    });
+
+    test('después de abrir una reserva para editarla, registrar en un bloque libre crea una nueva (no modifica la anterior)', async ({ page }) => {
+        const registro = await abrirAdmin(page);
+
+        // Se abre la edición de la reserva 1 y se cancela
+        await page.locator(CELDA_MARTES_BLOQUE_2).click();
+        await expect(page.locator('#btnLiberar')).toBeVisible();
+        await page.click('#modalRegistro .btn-secondary');
+
+        // Ahora se registra en un bloque libre: el formulario no debe arrastrar la reserva anterior
+        await page.locator('.bloque-libre').first().click();
+        await expect(page.locator('#btnLiberar')).toBeHidden();
+        await page.selectOption('#inputCurso', 'UTP');
+        await page.fill('#inputProfesor', 'Administración');
+        await page.click('#formRegistro button[type="submit"]');
+        await expect(page.locator('.toast.exito')).toBeVisible();
+
+        expect(registro.acciones.some(a => a.accion === 'actualizarReserva')).toBe(false);
+        expect(registro.acciones.find(a => a.accion === 'crearReserva').datos.curso).toBe('UTP');
     });
 
     test('el selector de cursos del administrador incluye los usos administrativos', async ({ page }) => {

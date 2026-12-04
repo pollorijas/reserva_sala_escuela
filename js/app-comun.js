@@ -23,7 +23,6 @@ let semanaActual = null;
 let listaSemanas = [];
 let bloques = [];
 let reservas = [];
-let reservaSeleccionada = null;
 
 // ============================================================
 // 2. Registro de la página
@@ -34,6 +33,8 @@ let _app = null;
 //   onLibre(bloque, dia, nombreDia)                 → al tocar un bloque libre (obligatorio)
 //   onOcupada(reserva, bloque, dia, nombreDia)      → al tocar un bloque ocupado (obligatorio)
 //   actualizarInfoSemana()                          → dibuja el panel de la semana (obligatorio)
+//   alAbrirRegistro()                               → opcional: prepara lo propio de la página al abrir
+//                                                     el formulario para un bloque libre
 //   mensajeSinSemanas                               → aviso cuando no hay semanas creadas
 //   cursosAdministrativos                           → true si el selector de curso incluye
 //                                                     Mantención, UTP, Feriado, etc.
@@ -59,8 +60,12 @@ function obtenerApp() {
 // ============================================================
 // 3. Inicialización y carga de datos
 // ============================================================
+// Los bloques se piden en paralelo con las semanas (no dependen entre sí);
+// cargarReservasSemana espera a que estén listos solo cuando va a dibujar el horario.
+let _bloquesListos = Promise.resolve();
+
 async function iniciarApp() {
-    await cargarBloques();
+    _bloquesListos = cargarBloques();
     await cargarSemanas();
 }
 
@@ -132,6 +137,7 @@ async function cargarReservasSemana(semanaId) {
     }
 
     reservas = data || [];
+    await _bloquesListos;
 
     renderizarHorario({
         bloques,
@@ -166,7 +172,7 @@ function calcularEstadisticasSemana() {
         ocupados,
         total,
         libres: total - ocupados,
-        porcentaje: total > 0 ? Math.round(ocupados / total * 100) : 0
+        porcentaje: porcentajeDe(ocupados, total)
     };
 }
 
@@ -235,6 +241,7 @@ function mostrarNotasSemana(mensajeVacio = '') {
 // Abre el formulario para registrar una reserva en un bloque libre
 function abrirModalRegistro(bloque, dia, nombreDia) {
     if (!semanaActual) return;
+    const app = obtenerApp();
 
     document.getElementById('bloqueSeleccionado').value = bloque.id;
     document.getElementById('fechaSeleccionada').value = calcularFecha(semanaActual.fecha_inicio, dia);
@@ -243,13 +250,9 @@ function abrirModalRegistro(bloque, dia, nombreDia) {
         `Registrar Uso - ${nombreDia} Bloque ${bloque.numero_bloque} (${bloque.hora_inicio} - ${bloque.hora_fin})`;
 
     document.getElementById('formRegistro').reset();
-    cargarCursosEnSelect(document.getElementById('inputCurso'), '', obtenerApp().cursosAdministrativos);
+    cargarCursosEnSelect(document.getElementById('inputCurso'), '', app.cursosAdministrativos);
 
-    // Estos elementos existen solo en el formulario del administrador (que también edita reservas)
-    const reservaId = document.getElementById('reservaId');
-    if (reservaId) reservaId.value = '';
-    const btnLiberar = document.getElementById('btnLiberar');
-    if (btnLiberar) btnLiberar.style.display = 'none';
+    if (app.alAbrirRegistro) app.alAbrirRegistro();
 
     document.getElementById('modalRegistro').style.display = 'block';
 }
@@ -270,5 +273,4 @@ function leerDatosFormularioReserva() {
 function cerrarModal() {
     document.getElementById('modalRegistro').style.display = 'none';
     document.getElementById('formRegistro').reset();
-    reservaSeleccionada = null;
 }

@@ -44,7 +44,7 @@ test('los identificadores usados con getElementById existen en el HTML de la pá
     const dinamicos = new Set([
         // Se crean desde JavaScript, no están en el HTML estático
         'contenedorToasts', 'pistaSemanas', 'flechaSemanaAnterior', 'flechaSemanaSiguiente',
-        'notasSemanaContenido', 'tablaHorarios'
+        'notasSemanaContenido'
     ]);
     const paginas = {
         'admin.html': ['js/common.js', 'js/admin-api.js', 'js/app-comun.js', 'js/app-admin.js', 'js/exportar.js', 'js/informe.js'],
@@ -56,10 +56,6 @@ test('los identificadores usados con getElementById existen en el HTML de la pá
         const ids = new Set([...codigo.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]));
         ids.forEach(id => {
             if (dinamicos.has(id)) return;
-            // Elementos que el código compartido consulta solo si existen en esa página
-            const opcionales = { 'profesores.html': ['reservaId', 'btnLiberar'] };
-            if ((opcionales[pagina] || []).includes(id)) return;
-            if (['inputCursoEditar', 'contenedorToasts'].includes(id)) return;
             assert.ok(html.includes(`id="${id}"`), `${pagina}: falta el elemento id="${id}" que usa el JavaScript`);
         });
     }

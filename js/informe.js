@@ -31,12 +31,11 @@ function cerrarModalInforme() {
 async function calcularEstadisticasGlobales() {
     const { data: todasReservas, error } = await supabaseDB
         .from('reservas')
-        .select('*, bloques (*), semanas (*)');
+        .select('fecha, curso, profesor, bloques (numero_bloque, hora_inicio, hora_fin), semanas (numero_semana, fecha_inicio)');
 
     if (error) throw error;
 
     const reservasValidas = todasReservas || [];
-    const nombresDias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 
     const porDia = {};
     const porBloque = {};
@@ -46,11 +45,8 @@ async function calcularEstadisticasGlobales() {
 
     reservasValidas.forEach(r => {
         // Día de la semana
-        const fecha = new Date(r.fecha + 'T12:00:00-03:00');
-        if (!isNaN(fecha.getTime())) {
-            const dia = nombresDias[fecha.getDay()];
-            porDia[dia] = (porDia[dia] || 0) + 1;
-        }
+        const dia = nombreDiaDeFecha(r.fecha);
+        if (dia) porDia[dia] = (porDia[dia] || 0) + 1;
 
         // Bloque horario
         if (r.bloques) {
@@ -106,13 +102,18 @@ function esc(texto) {
     return div.innerHTML;
 }
 
+// Suma de las cantidades de un ranking [[nombre, cantidad], ...]
+function totalRanking(filas) {
+    return filas.reduce((suma, [, cantidad]) => suma + cantidad, 0);
+}
+
 function tablaRanking(titulo, columnas, filas, maximo = 10) {
     if (filas.length === 0) return '';
 
-    const total = filas.reduce((suma, [, cantidad]) => suma + cantidad, 0);
+    const total = totalRanking(filas);
 
     const cuerpo = filas.slice(0, maximo).map(([nombre, cantidad], i) => {
-        const porcentaje = total > 0 ? Math.round((cantidad / total) * 100) : 0;
+        const porcentaje = porcentajeDe(cantidad, total);
         return `
             <tr>
                 <td>${i + 1}</td>
@@ -204,7 +205,7 @@ async function descargarInformePDF() {
         const margin = 15;
 
         // ----- Encabezado -----
-        doc.setFillColor(51, 65, 92);
+        doc.setFillColor(...COLOR_PDF_ENCABEZADO);
         doc.rect(0, 0, pageWidth, 28, 'F');
 
         doc.setTextColor(255, 255, 255);
@@ -254,7 +255,7 @@ async function descargarInformePDF() {
         secciones.forEach(([titulo, columna, filas]) => {
             if (filas.length === 0) return;
 
-            const total = filas.reduce((suma, [, cantidad]) => suma + cantidad, 0);
+            const total = totalRanking(filas);
             let posY = doc.lastAutoTable.finalY + 12;
 
             // Salto de página si no queda espacio para el título + algunas filas
@@ -277,10 +278,10 @@ async function descargarInformePDF() {
                     String(i + 1),
                     nombre,
                     String(cantidad),
-                    total > 0 ? `${Math.round((cantidad / total) * 100)}%` : '0%'
+                    `${porcentajeDe(cantidad, total)}%`
                 ]),
                 styles: { fontSize: 9, cellPadding: 2.5 },
-                headStyles: { fillColor: [51, 65, 92], textColor: [255, 255, 255] },
+                headStyles: { fillColor: COLOR_PDF_ENCABEZADO, textColor: [255, 255, 255] },
                 columnStyles: {
                     0: { cellWidth: 12, halign: 'center' },
                     2: { cellWidth: 25, halign: 'right' },

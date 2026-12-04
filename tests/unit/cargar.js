@@ -17,7 +17,7 @@ function crearContexto(opciones = {}) {
     const { elementos = {}, tablas = {} } = opciones;
 
     const elementoFalso = new Proxy(function () {}, {
-        get: (_, prop) => (prop === 'style' || prop === 'classList' ? elementoFalso : elementoFalso),
+        get: () => elementoFalso,
         set: () => true,
         apply: () => elementoFalso
     });

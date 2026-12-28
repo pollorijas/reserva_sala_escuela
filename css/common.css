@@ -709,7 +709,7 @@ button:active {
 
 .tabs-dias {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
     margin-bottom: 8px;
 }
@@ -741,6 +741,7 @@ button:active {
 
 .lista-bloques-dia {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
 }
 

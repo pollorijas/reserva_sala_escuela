@@ -25,6 +25,22 @@ for (const pagina of ['profesores', 'admin']) {
             });
         }
 
+        // Cada teléfono usa su propia letra: con una más ancha tampoco debe desbordarse
+        for (const width of [320, 360, 700]) {
+            test(`${width} px con una letra más ancha: sin desborde`, async ({ page }) => {
+                await page.setViewportSize({ width, height: 740 });
+                await abrir(page, pagina);
+                await page.addStyleTag({ content: 'body { font-family: "DejaVu Sans", Verdana, sans-serif; letter-spacing: 0.3px; }' });
+                const { desborde, cortados } = await page.evaluate(() => ({
+                    desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                    cortados: [...document.querySelectorAll('.tab-dia, .tarjeta-bloque, .bloque-detalle, .tabla-horarios th, .bloque-libre')]
+                        .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)
+                }));
+                expect(desborde).toBeLessThanOrEqual(0);
+                expect(cortados).toEqual([]);
+            });
+        }
+
         test('en un notebook (1366×768) el horario completo se ve sin desplazarse', async ({ page }) => {
             await page.setViewportSize({ width: 1366, height: 768 });
             await abrir(page, pagina);
@@ -79,6 +95,16 @@ test.describe('Estados del horario', () => {
         await page.unrouteAll();
         await abrir(page, 'admin');
         await expect(page.locator('.tarjeta-bloque.ocupado .bloque-accion').first()).toHaveText('Editar');
+    });
+
+    test('en el celular el texto de todos los bloques queda alineado', async ({ page }) => {
+        await page.setViewportSize(CELULAR);
+        const datos = crearDatos();
+        const horas = ['08:30:00', '09:15:00', '10:15:00', '11:11:00', '12:00:00', '12:45:00', '14:15:00', '15:00:00'];
+        datos.bloques.forEach(b => { b.hora_inicio = b.hora_fin = horas[b.numero_bloque - 1]; });
+        await abrir(page, 'profesores', datos);
+        const izquierdas = await page.locator('.bloque-detalle').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().left)));
+        expect(new Set(izquierdas).size).toBe(1);
     });
 
     test('cada día del celular indica cuántos bloques libres le quedan', async ({ page }) => {

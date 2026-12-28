@@ -4,40 +4,40 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro de Sala - Profesores</title>
+    <link rel="icon" type="image/png" href="img/insignia.png">
     <link rel="stylesheet" href="css/common.css">
     <link rel="stylesheet" href="css/styles-profesores.css">
     <link rel="stylesheet" href="css/mobile.css">
 </head>
 <body>
-    <div class="container">
-        <h1>📚 Registro de Sala - Acceso Profesores</h1>
-        
-        <div class="info-institucional">
-            <p><strong>Modo Profesor:</strong> Solo puede registrar bloques disponibles. No puede modificar o eliminar reservas existentes.</p>
+    <header class="barra-superior">
+        <img src="img/insignia.png" alt="Insignia de la Escuela Pedro Vergara Keller E-42" width="164" height="211">
+        <div class="barra-titulo">
+            <h1>Reserva de Sala</h1>
+            <p>Sala de Computación · Escuela Pedro Vergara Keller E-42</p>
         </div>
-        
+        <span class="barra-nota">Profesores: reservar no requiere iniciar sesión</span>
+    </header>
+
+    <main class="container">
         <div class="semana-selector">
-            <label for="selectSemana">Seleccionar Semana:</label>
-            <select id="selectSemana">
-                <option value="">Cargando semanas...</option>
-            </select>
+            <div id="selectorSemanas">
+                <p class="helper-text">Cargando semanas...</p>
+            </div>
         </div>
 
         <div class="info-semana" id="infoSemana">
             <!-- Información de la semana actual -->
         </div>
 
+        <!-- Vista de tarjetas para móviles (se llena dinámicamente) -->
+        <div class="vista-movil" id="vistaMovil"></div>
+
         <div id="tabla-container">
-            <table class="tabla-horarios" id="tablaHorarios">
+            <table class="tabla-horarios">
                 <thead>
-                    <tr>
-                        <th>Bloque</th>
-                        <th>Horario</th>
-                        <th>Lunes</th>
-                        <th>Martes</th>
-                        <th>Miércoles</th>
-                        <th>Jueves</th>
-                        <th>Viernes</th>
+                    <tr id="encabezadoTabla">
+                        <!-- Se llena dinámicamente: cada día con su fecha -->
                     </tr>
                 </thead>
                 <tbody id="cuerpoTabla">
@@ -45,10 +45,10 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </main>
 
     <!-- Modal para registrar uso (SOLO para bloques libres) -->
-    <div id="modalRegistro" class="modal">
+    <div id="modalRegistro" class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloModalRegistro">
         <div class="modal-content">
             <span class="close" onclick="cerrarModal()">&times;</span>
             <h3 id="tituloModalRegistro">Registrar Uso de Sala</h3>
@@ -80,7 +80,7 @@
                 </div>
                 
                 <div class="advertencia-profesor">
-                    <p>⚠️ <strong>Nota:</strong> Una vez registrado, no podrá modificar o eliminar esta reserva. Contacte al administrador para cambios.</p>
+                    <p><strong>Nota:</strong> Una vez registrado, no podrá modificar o eliminar esta reserva. Contacte al administrador para cambios.</p>
                 </div>
                 
                 <div class="form-buttons">
@@ -92,7 +92,7 @@
     </div>
 
     <!-- Modal de solo lectura para bloques ocupados -->
-    <div id="modalSoloLectura" class="modal">
+    <div id="modalSoloLectura" class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloModalSoloLectura">
         <div class="modal-content">
             <span class="close" onclick="cerrarModalSoloLectura()">&times;</span>
             <h3 id="tituloModalSoloLectura">Información de Reserva</h3>
@@ -123,16 +123,17 @@
                 </div>
             </div>
             <div class="advertencia-profesor">
-                <p>ℹ️ <strong>Información de solo lectura.</strong> Contacte al administrador para modificaciones.</p>
+                <p><strong>Información de solo lectura.</strong> Contacte al administrador para modificaciones.</p>
             </div>
             <div class="form-buttons">
-                <button type="button" onclick="cerrarModalSoloLectura()" class="btn-secondary">Cerrar</button>
+                <button type="button" id="btnCerrarSoloLectura" onclick="cerrarModalSoloLectura()" class="btn-secondary">Cerrar</button>
             </div>
         </div>
     </div>
 
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="js/common.js"></script>
+    <script src="js/app-comun.js"></script>
     <script src="js/app-profesores.js"></script>
 </body>
 </html>

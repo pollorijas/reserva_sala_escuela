@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro de Sala - Administradores</title>
+    <link rel="icon" type="image/png" href="img/insignia.png">
     <link rel="stylesheet" href="css/common.css">
     <link rel="stylesheet" href="css/styles-admin.css">
     <link rel="stylesheet" href="css/mobile.css">
@@ -12,38 +13,44 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
-    <div class="container">
-        <h1>📚 Registro de Sala - Acceso Administradores</h1>
-        
-        <div class="info-institucional">
-            <p><strong>Modo Administrador:</strong> Tiene control total sobre el sistema. Puede crear semanas, modificar y liberar bloques, y editar notas.</p>
+    <header class="barra-superior">
+        <img src="img/insignia.png" alt="Insignia de la Escuela Pedro Vergara Keller E-42" width="164" height="211">
+        <div class="barra-titulo">
+            <h1>Reserva de Sala</h1>
+            <p>Sala de Computación · Escuela Pedro Vergara Keller E-42</p>
         </div>
-        
+        <span class="insignia-rol">Administrador</span>
+    </header>
+
+    <main class="container">
         <div class="semana-selector">
-            <label for="selectSemana">Seleccionar Semana:</label>
-            <select id="selectSemana">
-                <option value="">Cargando semanas...</option>
-            </select>
-            <button onclick="abrirModalNuevaSemana()" class="btn-primary">Nueva Semana</button>
-            <button onclick="exportarDatos()" class="btn-success">Exportar Datos</button>
-            <button onclick="exportarPDFProfesional()" class="btn-warning">📄 Exportar PDF</button>
+            <div id="selectorSemanas">
+                <p class="helper-text">Cargando semanas...</p>
+            </div>
+        </div>
+
+        <div class="acciones-admin">
+            <button type="button" onclick="abrirModalNuevaSemana()" class="btn-primary">+ Nueva Semana</button>
+            <button type="button" id="btnMasOpciones" class="btn-secondary" aria-expanded="false" aria-controls="accionesExtra" onclick="alternarMenuAcciones()">Más opciones</button>
+            <div class="acciones-extra" id="accionesExtra">
+                <button type="button" onclick="exportarDatos()" class="btn-secondary">Exportar CSV</button>
+                <button type="button" onclick="exportarPDFSemana()" class="btn-secondary">Exportar PDF</button>
+                <button type="button" onclick="abrirModalInforme()" class="btn-secondary">Informe de Uso</button>
+            </div>
         </div>
 
         <div class="info-semana" id="infoSemana">
             <!-- Información de la semana actual -->
         </div>
 
+        <!-- Vista de tarjetas para móviles (se llena dinámicamente) -->
+        <div class="vista-movil" id="vistaMovil"></div>
+
         <div id="tabla-container">
-            <table class="tabla-horarios" id="tablaHorarios">
+            <table class="tabla-horarios">
                 <thead>
-                    <tr>
-                        <th>Bloque</th>
-                        <th>Horario</th>
-                        <th>Lunes</th>
-                        <th>Martes</th>
-                        <th>Miércoles</th>
-                        <th>Jueves</th>
-                        <th>Viernes</th>
+                    <tr id="encabezadoTabla">
+                        <!-- Se llena dinámicamente: cada día con su fecha -->
                     </tr>
                 </thead>
                 <tbody id="cuerpoTabla">
@@ -51,10 +58,10 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </main>
 
     <!-- Modal para registrar/editar uso -->
-    <div id="modalRegistro" class="modal">
+    <div id="modalRegistro" class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloModalRegistro">
         <div class="modal-content">
             <span class="close" onclick="cerrarModal()">&times;</span>
             <h3 id="tituloModalRegistro">Registrar Uso de Sala</h3>
@@ -88,7 +95,7 @@
                 
                 <div class="form-buttons">
                     <button type="submit" class="btn-primary">Guardar</button>
-                    <button type="button" id="btnLiberar" class="btn-danger" style="display:none;">Liberar Bloque</button>
+                    <button type="button" id="btnLiberar" class="btn-danger btn-separado" style="display:none;">Liberar Bloque</button>
                     <button type="button" onclick="cerrarModal()" class="btn-secondary">Cancelar</button>
                 </div>
             </form>
@@ -151,7 +158,47 @@
                 <div class="form-buttons">
                     <button type="submit" class="btn-primary">Guardar Cambios</button>
                     <button type="button" onclick="cerrarModalEditarNotas()" class="btn-secondary">Cancelar</button>
-                    <button type="button" id="btnEliminarNotas" class="btn-danger" style="display: none;">Eliminar Notas</button>
+                    <button type="button" id="btnEliminarNotas" class="btn-danger btn-separado" style="display: none;">Eliminar Notas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de informe estadístico -->
+    <div id="modalInforme" class="modal">
+        <div class="modal-content modal-informe">
+            <span class="close" onclick="cerrarModalInforme()">&times;</span>
+            <h3>Informe de uso de la sala</h3>
+            <div id="contenidoInforme">
+                <p class="helper-text">Cargando estadísticas...</p>
+            </div>
+            <div class="form-buttons">
+                <button type="button" onclick="descargarInformePDF()" class="btn-primary">Descargar PDF</button>
+                <button type="button" onclick="cerrarModalInforme()" class="btn-secondary">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de inicio de sesión de administrador -->
+    <div id="modalLoginAdmin" class="modal">
+        <div class="modal-content">
+            <h3>Acceso de administrador</h3>
+            <p class="helper-text" style="margin-bottom: 14px;">
+                Ingrese la contraseña de administrador. Los profesores no la necesitan:
+                pueden reservar directamente desde la página de profesores.
+            </p>
+            <form id="formLoginAdmin">
+                <div class="form-group">
+                    <label for="inputClaveAdmin">Contraseña:</label>
+                    <input type="password" id="inputClaveAdmin" required autocomplete="current-password">
+                </div>
+                <div id="errorLoginAdmin" class="helper-text" style="color: #b42323; display: none;"></div>
+                <div class="form-buttons">
+                    <button type="submit" class="btn-primary" id="btnLoginAdmin">Ingresar</button>
+                    <a href="profesores.html" class="btn-secondary"
+                        style="padding: 10px 18px; border-radius: 8px; text-decoration: none; text-align: center;">
+                        Ir a vista de profesores
+                    </a>
                 </div>
             </form>
         </div>
@@ -171,7 +218,11 @@
 
     <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
     <script src="js/common.js"></script>
+    <script src="js/admin-api.js"></script>
+    <script src="js/app-comun.js"></script>
     <script src="js/app-admin.js"></script>
+    <script src="js/exportar.js"></script>
+    <script src="js/informe.js"></script>
 
 </body>
 </html>

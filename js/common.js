@@ -17,6 +17,8 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
 // Verde institucional: encabezado de los PDF (exportar.js e informe.js).
 // Es el mismo color que --color-primario en css/common.css
 const COLOR_PDF_ENCABEZADO = [23, 85, 43];
+// Rojo de los bloques reservados: el mismo que --color-reservado
+const COLOR_PDF_RESERVADO = [248, 205, 202];
 
 // ============================================================
 // Bloques del horario

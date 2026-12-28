@@ -79,6 +79,16 @@ test.describe('Estados del horario', () => {
         await expect(page.locator('#cuerpoTabla .bloque-libre:not(.pasado)').first()).toHaveText('+ Reservar');
     });
 
+    test('un bloque reservado se ve rojo y uno libre blanco, en la tabla y en el celular', async ({ page }) => {
+        const fondo = (selector) => page.locator(selector).first().evaluate(e => getComputedStyle(e).backgroundColor);
+        await abrir(page, 'profesores');
+        expect(await fondo('.bloque-ocupado:not(.pasado)')).toBe('rgb(248, 205, 202)');
+        expect(await fondo('.bloque-libre:not(.pasado)')).toBe('rgb(255, 255, 255)');
+        await page.setViewportSize(CELULAR);
+        expect(await fondo('.tarjeta-bloque.ocupado')).toBe('rgb(248, 205, 202)');
+        expect(await fondo('.tarjeta-bloque.libre')).toBe('rgb(255, 255, 255)');
+    });
+
     test('los usos administrativos se distinguen de una clase', async ({ page }) => {
         const datos = crearDatos();
         datos.reservas[0].curso = 'Feriado';

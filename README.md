@@ -38,7 +38,7 @@ Sistema web para gestión de uso de salas educativas con dos interfaces:
 ### 📱 Interfaz
 - Selector de semanas deslizable: funciona con el dedo en pantallas táctiles y arrastrando o con las flechas usando el mouse
 - Desde 700 px de ancho se ve la tabla semanal completa; en celulares, tarjetas por día (pestañas Lun-Vie) con los bloques libres de cada día
-- Colores del horario: blanco con borde verde = libre, gris azulado = reservado, morado = uso administrativo, gris claro = día pasado
+- Colores del horario: blanco con borde verde = libre, rojo = reservado, morado = uso administrativo, gris claro = día pasado
 - Botón "Ir a hoy" al ver otra semana, y notas largas resumidas con "Ver más"
 - El horario se puede usar con el teclado
 - Notificaciones no bloqueantes (toasts) en lugar de alertas

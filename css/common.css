@@ -15,9 +15,10 @@
     --color-libre-borde: #8fc7a0;
     --color-libre-texto: #17652f;
     --color-libre-activo: #e4f5e8;
-    --color-reservado: #e2e7ee;
-    --color-reservado-borde: #b5c0ce;
-    --color-reservado-texto: #23364d;
+    /* Rojo: complementario del verde de los bloques libres, para distinguirlos de un vistazo */
+    --color-reservado: #f8cdca;     /* igual que COLOR_PDF_RESERVADO en js/common.js */
+    --color-reservado-borde: #c62828;
+    --color-reservado-texto: #6f1212;
     --color-administrativo: #ece5f8;
     --color-administrativo-borde: #b7a3dc;
     --color-administrativo-texto: #432a72;
@@ -514,7 +515,7 @@ button:active {
 }
 
 .leyenda.libre::before { background: white; border-color: var(--color-hoy); }
-.leyenda.ocupado::before { background: var(--color-reservado); border-color: #8693a5; }
+.leyenda.ocupado::before { background: var(--color-reservado-borde); border-color: var(--color-reservado-borde); }
 
 /* ---------- Notas de la semana ---------- */
 .notas-semana-container {
@@ -629,6 +630,7 @@ button:active {
 }
 
 .bloque-ocupado {
+    padding-left: 14px;
     text-align: left;
 }
 
@@ -652,8 +654,18 @@ button:active {
     color: var(--color-reservado-texto);
 }
 
+.bloque-ocupado,
+.bloque-ocupado:hover,
+.tarjeta-bloque.ocupado,
+.tarjeta-bloque.ocupado:hover {
+    /* Franja lateral: distingue lo reservado también sin percibir el color.
+       Va por dentro para no correr el texto. */
+    box-shadow: inset 6px 0 0 var(--franja, var(--color-reservado-borde));
+}
+
 .bloque-ocupado.administrativo,
 .tarjeta-bloque.administrativo {
+    --franja: var(--color-administrativo-borde);
     background: var(--color-administrativo);
     border-color: var(--color-administrativo-borde);
     color: var(--color-administrativo-texto);
@@ -666,6 +678,15 @@ button:active {
     background: #f1f3f1;
     border-color: #dde1dd;
     color: #5a635c;
+}
+
+/* Un día pasado conserva un tono rojizo si estuvo reservado */
+.bloque-ocupado.pasado,
+.tarjeta-bloque.ocupado.pasado {
+    --franja: #d9a9a6;
+    background: #f5e6e5;
+    border-color: #d9a9a6;
+    color: #704a48;
 }
 
 /* Curso y profesor: una línea cada uno; el texto completo se ve al abrir el bloque */

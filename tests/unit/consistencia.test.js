@@ -130,8 +130,10 @@ test('seguridad.sql mantiene la unicidad, los límites de largo y la validación
     assert.match(sqlSinComentarios, /creado_en/);
 });
 
-test('el verde de los PDF es el mismo color principal de la página', () => {
-    const rgb = leer('js/common.js').match(/COLOR_PDF_ENCABEZADO = \[(\d+), (\d+), (\d+)\]/).slice(1).map(Number);
-    const hex = '#' + rgb.map(n => n.toString(16).padStart(2, '0')).join('');
-    assert.match(leer('css/common.css'), new RegExp(`--color-primario: ${hex};`));
+test('los colores de los PDF son los mismos de la página', () => {
+    for (const [constante, variable] of [['COLOR_PDF_ENCABEZADO', '--color-primario'], ['COLOR_PDF_RESERVADO', '--color-reservado']]) {
+        const rgb = leer('js/common.js').match(new RegExp(`${constante} = \\[(\\d+), (\\d+), (\\d+)\\]`)).slice(1).map(Number);
+        const hex = '#' + rgb.map(n => n.toString(16).padStart(2, '0')).join('');
+        assert.match(leer('css/common.css'), new RegExp(`${variable}: ${hex};`));
+    }
 });

@@ -59,7 +59,30 @@
         font-size: clamp(0.72rem, 3.7vw, 0.85rem);
     }
 
+    .container {
+        padding-top: 14px;
+    }
+
+    /* Sin recuadros alrededor: en el celular ese ancho se aprovecha mejor */
+    .semana-selector,
+    .info-semana-header {
+        background: none;
+        border: 0;
+        padding: 0;
+    }
+
+    .semana-selector,
+    .acciones-admin,
+    .info-semana {
+        margin-bottom: 14px;
+    }
+
     /* Selector de semanas */
+    .selector-semanas,
+    .pista-semanas {
+        gap: 8px;
+    }
+
     .chip-semana {
         min-width: 112px;
         padding: 3px 10px;
@@ -100,7 +123,20 @@
     }
 
     .info-semana-header {
-        gap: 4px 12px;
+        gap: 8px 12px;
+    }
+
+    .info-semana-titulo h3 {
+        font-size: 1.15rem;
+    }
+
+    .detalles-estadistica {
+        gap: 6px;
+        font-size: 0.82rem;
+    }
+
+    .leyenda {
+        padding: 3px 10px;
     }
 
     .info-semana-detalles {
@@ -108,8 +144,18 @@
         width: 100%;
         display: grid;
         grid-template-columns: auto auto;
-        gap: 0 8px;
+        gap: 2px 8px;
+    }
+
+    .detalle-card {
+        display: block;
+        padding: 0;
+        border: 0;
         font-size: 0.78rem;
+    }
+
+    .detalle-card strong {
+        font-size: inherit;
     }
 
     .notas-semana-container {

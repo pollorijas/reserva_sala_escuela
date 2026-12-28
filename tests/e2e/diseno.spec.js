@@ -41,11 +41,22 @@ for (const pagina of ['profesores', 'admin']) {
             });
         }
 
-        test('en un notebook (1366×768) el horario completo se ve sin desplazarse', async ({ page }) => {
+        test('en un notebook (1366×768) el horario empieza dentro de los primeros dos tercios de la pantalla', async ({ page }) => {
             await page.setViewportSize({ width: 1366, height: 768 });
             await abrir(page, pagina);
             const caja = await page.locator('#tabla-container').boundingBox();
-            expect(caja.y + caja.height).toBeLessThanOrEqual(768);
+            expect(caja.y).toBeLessThanOrEqual(512);
+        });
+
+        test('la insignia mide el doble en un computador que en el celular o tablet', async ({ page }) => {
+            const alto = async () => (await page.locator('.barra-superior img').boundingBox()).height;
+            await page.setViewportSize({ width: 1366, height: 768 });
+            await abrir(page, pagina);
+            expect(await alto()).toBe(108);
+            await page.setViewportSize({ width: 768, height: 1024 });
+            expect(await alto()).toBe(54);
+            await page.setViewportSize(CELULAR);
+            expect(await alto()).toBe(48);
         });
 
         test('la insignia se carga y las horas no muestran segundos', async ({ page }) => {

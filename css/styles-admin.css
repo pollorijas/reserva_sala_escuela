@@ -1,124 +1,8 @@
-/* Estilos específicos - versión Administradores */
-
-.info-institucional {
-    background: var(--color-advertencia-suave);
-    padding: 14px 18px;
-    border-radius: var(--radio);
-    border-left: 4px solid var(--color-advertencia);
-    margin-bottom: 20px;
-}
-
-.info-institucional p {
-    margin: 0;
-    color: #8a5d10;
-    font-size: 14px;
-}
-
-/* ---------- Tabla de horarios (escritorio) ---------- */
-#tabla-container {
-    background: var(--color-tarjeta);
-    border-radius: var(--radio);
-    box-shadow: var(--sombra-tarjeta);
-    overflow: hidden;
-}
-
-.tabla-horarios {
-    width: 100%;
-    border-collapse: collapse;
-    background: var(--color-tarjeta);
-}
-
-.tabla-horarios th,
-.tabla-horarios td {
-    border: 1px solid var(--color-borde);
-    padding: 10px;
-    text-align: center;
-}
-
-.tabla-horarios th {
-    background-color: #33415c;
-    color: white;
-    font-weight: 700;
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-}
-
-.bloque-libre {
-    background-color: var(--color-exito-suave);
-    color: var(--color-exito);
-    font-weight: 600;
-    font-size: 0.85rem;
-    cursor: pointer;
-    transition: background-color 0.2s;
-}
-
-.bloque-libre:hover {
-    background-color: #cdeeda;
-}
-
-.bloque-ocupado {
-    background-color: var(--color-advertencia-suave);
-    cursor: pointer;
-    transition: background-color 0.2s;
-    position: relative;
-}
-
-.bloque-ocupado:hover {
-    background-color: #fae6c3;
-}
-
-.bloque-ocupado::after {
-    content: "✏️";
-    position: absolute;
-    top: 3px;
-    right: 4px;
-    font-size: 10px;
-}
-
-.bloque-ocupado .info-reserva {
-    font-size: 12px;
-    text-align: left;
-}
-
-.bloque-ocupado .curso {
-    font-weight: 700;
-    display: block;
-}
-
-.bloque-ocupado .profesor {
-    font-style: italic;
-    display: block;
-    color: var(--color-texto-suave);
-}
-
-.bloque-no-disponible {
-    background-color: #f8fafc;
-    color: #b0b8c4;
-}
-
-/* ---------- Detalle de reserva (modales) ---------- */
-.info-reserva .info-item {
-    margin-bottom: 12px;
-    padding: 10px;
-    background: #f8fafc;
-    border-radius: var(--radio-chico);
-}
-
-.info-reserva .info-item label {
-    font-weight: 700;
-    color: #4b5563;
-    display: block;
-    margin-bottom: 3px;
-    font-size: 0.82rem;
-}
-
-.info-reserva .info-item span {
-    display: block;
-}
+/* Estilos específicos - versión Administradores
+   (el horario y los colores compartidos están en common.css) */
 
 .info-semana-modal {
-    background: #f8fafc;
+    background: var(--color-fondo-suave);
     padding: 15px;
     border-radius: var(--radio-chico);
     margin-bottom: 20px;
@@ -148,7 +32,7 @@
 }
 
 .informe-stat {
-    background: #f8fafc;
+    background: var(--color-fondo-suave);
     border: 1px solid var(--color-borde);
     border-radius: var(--radio-chico);
     padding: 14px;
@@ -192,7 +76,7 @@
 }
 
 .tabla-informe th {
-    background: #f1f5f9;
+    background: var(--color-fondo-suave);
     font-weight: 700;
 }
 
@@ -202,7 +86,7 @@
 }
 
 .barra-ocupacion {
-    background: #e8edf8;
+    background: var(--color-primario-suave);
     border-radius: 4px;
     height: 10px;
     overflow: hidden;

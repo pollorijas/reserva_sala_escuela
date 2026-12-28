@@ -50,7 +50,7 @@ async function calcularEstadisticasGlobales() {
 
         // Bloque horario
         if (r.bloques) {
-            const clave = `Bloque ${r.bloques.numero_bloque} (${r.bloques.hora_inicio} - ${r.bloques.hora_fin})`;
+            const clave = `Bloque ${r.bloques.numero_bloque} (${formatearHorarioBloque(r.bloques)})`;
             porBloque[clave] = (porBloque[clave] || 0) + 1;
         }
 
@@ -176,11 +176,11 @@ function renderizarInforme(datos) {
             </div>
         </div>
 
-        ${tablaRanking('📅 Días más ocupados', 'Día', datos.rankingDias)}
-        ${tablaRanking('🕐 Horarios más ocupados', 'Bloque', datos.rankingBloques)}
-        ${tablaRanking('🎓 Cursos que más utilizan la sala', 'Curso', datos.rankingCursos)}
-        ${tablaRanking('👩‍🏫 Profesores que más utilizan la sala', 'Profesor', datos.rankingProfesores)}
-        ${tablaRanking('📈 Semanas con más reservas', 'Semana', datos.rankingSemanas, 5)}
+        ${tablaRanking('Días más ocupados', 'Día', datos.rankingDias)}
+        ${tablaRanking('Horarios más ocupados', 'Bloque', datos.rankingBloques)}
+        ${tablaRanking('Cursos que más utilizan la sala', 'Curso', datos.rankingCursos)}
+        ${tablaRanking('Profesores que más utilizan la sala', 'Profesor', datos.rankingProfesores)}
+        ${tablaRanking('Semanas con más reservas', 'Semana', datos.rankingSemanas, 5)}
     `;
 }
 
@@ -207,6 +207,7 @@ async function descargarInformePDF() {
         // ----- Encabezado -----
         doc.setFillColor(...COLOR_PDF_ENCABEZADO);
         doc.rect(0, 0, pageWidth, 28, 'F');
+        agregarInsigniaPDF(doc, margin, 3, 20);
 
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
@@ -239,7 +240,7 @@ async function descargarInformePDF() {
                 ['Semana con más reservas', `${datos.semanaTop[0]} (${datos.semanaTop[1]} reservas)`]
             ],
             styles: { fontSize: 9, cellPadding: 2.5 },
-            headStyles: { fillColor: [79, 109, 245], textColor: [255, 255, 255] },
+            headStyles: { fillColor: COLOR_PDF_ENCABEZADO, textColor: [255, 255, 255] },
             columnStyles: { 0: { fontStyle: 'bold', cellWidth: 80 } }
         });
 

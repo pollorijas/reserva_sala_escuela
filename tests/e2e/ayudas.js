@@ -14,8 +14,8 @@ const librerias = {
 const CLAVE_ADMIN = 'clave-de-prueba';
 // Usos que solo ve el administrador en el selector de curso
 const ADMINISTRATIVOS = ['Mantención', 'UTP', 'Senda Previene', 'Feriado', 'Vacaciones'];
-// Reserva id 1 (5° Básico A, Ana Pérez): martes, bloque 2 → fila 2, columna 4 de la tabla del horario
-const CELDA_MARTES_BLOQUE_2 = '#cuerpoTabla tr:nth-child(2) td:nth-child(4)';
+// Reserva id 1 (5° Básico A, Ana Pérez): martes, bloque 2 → fila 2, columna 3 de la tabla del horario
+const CELDA_MARTES_BLOQUE_2 = '#cuerpoTabla tr:nth-child(2) td:nth-child(3)';
 // Martes 30 de junio de 2026: cae dentro de la semana 18 (29/06 al 03/07)
 const FECHA_FIJA = new Date('2026-06-30T12:00:00-04:00');
 

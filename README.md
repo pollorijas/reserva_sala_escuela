@@ -7,6 +7,9 @@ Sistema web para gestión de uso de salas educativas con dos interfaces:
 - `index.html` - Página principal (selector de versión)
 - `admin.html` - Versión para administradores
 - `profesores.html` - Versión para profesores
+- `css/common.css` - Diseño compartido: colores de la escuela (variables al inicio del archivo), encabezado, tabla y tarjetas del horario
+- `css/mobile.css` - Ajustes para celulares (menos de 700 px)
+- `img/insignia.png` - Insignia de la escuela (encabezado, inicio, pestaña del navegador y PDF)
 - `js/common.js` - Configuración de Supabase, utilidades, selector de semanas y renderizado del horario
 - `js/app-comun.js` - Lógica compartida por ambas páginas: carga de datos, selector de semanas, piezas del panel de la semana y formulario de reserva
 - `js/app-admin.js` / `js/app-profesores.js` - Solo lo propio de cada versión (se registran en app-comun.js con `registrarApp()`)
@@ -34,7 +37,10 @@ Sistema web para gestión de uso de salas educativas con dos interfaces:
 
 ### 📱 Interfaz
 - Selector de semanas deslizable: funciona con el dedo en pantallas táctiles y arrastrando o con las flechas usando el mouse
-- En móviles el horario se muestra como tarjetas por día (pestañas Lun-Vie), optimizado al tacto
+- Desde 700 px de ancho se ve la tabla semanal completa; en celulares, tarjetas por día (pestañas Lun-Vie) con los bloques libres de cada día
+- Colores del horario: blanco con borde verde = libre, gris azulado = reservado, morado = uso administrativo, gris claro = día pasado
+- Botón "Ir a hoy" al ver otra semana, y notas largas resumidas con "Ver más"
+- El horario se puede usar con el teclado
 - Notificaciones no bloqueantes (toasts) en lugar de alertas
 
 ## Seguridad

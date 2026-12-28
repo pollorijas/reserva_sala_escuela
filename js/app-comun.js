@@ -36,6 +36,7 @@ let _app = null;
 //   alAbrirRegistro()                               → opcional: prepara lo propio de la página al abrir
 //                                                     el formulario para un bloque libre
 //   mensajeSinSemanas                               → aviso cuando no hay semanas creadas
+//   textoOcupado                                    → acción que se ofrece en un bloque reservado ('Ver' o 'Editar')
 //   cursosAdministrativos                           → true si el selector de curso incluye
 //                                                     Mantención, UTP, Feriado, etc.
 function registrarApp(configuracion) {
@@ -47,6 +48,7 @@ function registrarApp(configuracion) {
 
     _app = {
         mensajeSinSemanas: 'No hay semanas disponibles.',
+        textoOcupado: 'Ver',
         cursosAdministrativos: false,
         ...configuracion
     };
@@ -109,10 +111,7 @@ async function cargarSemanas() {
     }
 
     // La semana actual es la que contiene la fecha de hoy; si no hay, la más reciente
-    const hoyStr = hoyISO();
-    semanaActual = listaSemanas.find(semana =>
-        semana.fecha_inicio <= hoyStr && semana.fecha_fin >= hoyStr
-    ) || listaSemanas[0];
+    semanaActual = buscarSemanaDeHoy() || listaSemanas[0];
 
     inicializarSelectorSemanas(listaSemanas, semanaActual.id, async (semana) => {
         semanaActual = semana;
@@ -120,6 +119,17 @@ async function cargarSemanas() {
     });
 
     await cargarReservasSemana(semanaActual.id);
+}
+
+// Semana que contiene la fecha de hoy, o undefined si no está creada
+function buscarSemanaDeHoy() {
+    const hoy = hoyISO();
+    return listaSemanas.find(semana => semana.fecha_inicio <= hoy && semana.fecha_fin >= hoy);
+}
+
+function irASemanaDeHoy() {
+    const semana = buscarSemanaDeHoy();
+    if (semana) seleccionarSemanaDelSelector(semana.id);
 }
 
 async function cargarReservasSemana(semanaId) {
@@ -144,7 +154,8 @@ async function cargarReservasSemana(semanaId) {
         reservas,
         semana: semanaActual,
         onLibre: app.onLibre,
-        onOcupada: app.onOcupada
+        onOcupada: app.onOcupada,
+        textoOcupado: app.textoOcupado
     });
 
     app.actualizarInfoSemana();
@@ -176,53 +187,38 @@ function calcularEstadisticasSemana() {
     };
 }
 
-// Título de la semana + porcentaje de ocupación (+ contenido extra, p. ej. un botón)
+// Una línea con la semana, los bloques libres y reservados, y (opcional) datos extra
 function htmlEncabezadoSemana(estadisticas, htmlExtra = '') {
+    const semanaDeHoy = buscarSemanaDeHoy();
+    const botonHoy = semanaDeHoy && semanaDeHoy.id !== semanaActual.id
+        ? '<button type="button" class="btn-hoy" onclick="irASemanaDeHoy()">Ir a hoy</button>'
+        : '';
+
     return `
         <div class="info-semana-header">
             <div class="info-semana-titulo">
-                <h3>📅 Semana ${semanaActual.numero_semana}</h3>
-                <p>${formatearFecha(semanaActual.fecha_inicio)} - ${formatearFecha(semanaActual.fecha_fin)}</p>
-            </div>
-
-            <div class="info-semana-estadisticas">
-                <div class="estadistica-principal">
-                    <span class="porcentaje-ocupacion">${estadisticas.porcentaje}%</span>
-                    <span class="texto-estadistica">ocupación</span>
-                </div>
-                <div class="detalles-estadistica">
-                    <div class="detalle-item">
-                        <strong>${estadisticas.ocupados}</strong>
-                        <div>ocupados</div>
-                    </div>
-                    <div class="detalle-item">
-                        <strong>${estadisticas.libres}</strong>
-                        <div>libres</div>
-                    </div>
-                </div>
+                <h3>Semana ${semanaActual.numero_semana}</h3>
+                <p>${formatearRangoSemana(semanaActual.fecha_inicio, semanaActual.fecha_fin)}</p>
+                ${botonHoy}
             </div>
             ${htmlExtra}
+            <div class="detalles-estadistica">
+                <span class="leyenda libre"><strong>${estadisticas.libres}</strong> libres</span>
+                <span class="leyenda ocupado"><strong>${estadisticas.ocupados}</strong> reservados</span>
+            </div>
         </div>
     `;
 }
 
-// Contenedor de las notas. El texto se escribe después con mostrarNotasSemana()
-function htmlNotasSemana() {
+// Contenedor de las notas. El texto se escribe después con mostrarNotasSemana().
+// htmlExtra: contenido adicional a la derecha (p. ej. el botón de editar)
+function htmlNotasSemana(htmlExtra = '') {
     return `
         <div class="notas-semana-container ${!semanaActual.notas ? 'sin-notas' : ''}">
-            <div class="notas-semana-titulo">
-                <span class="icono">📌</span>
-                <span>Información importante</span>
-            </div>
+            <strong class="notas-semana-titulo">Información importante</strong>
             <div class="notas-semana-contenido" id="notasSemanaContenido"></div>
-        </div>
-    `;
-}
-
-function htmlZonaHoraria() {
-    return `
-        <div class="zona-horaria-info">
-            📍 Chile - ${formatearFechaCorta(new Date())}
+            <button type="button" class="btn-ver-mas" id="btnVerMasNotas" aria-expanded="false" onclick="alternarNotasSemana()" hidden>Ver más</button>
+            ${htmlExtra}
         </div>
     `;
 }
@@ -232,7 +228,28 @@ function htmlZonaHoraria() {
 // vacío y el CSS muestra el mensaje por defecto.
 function mostrarNotasSemana(mensajeVacio = '') {
     document.getElementById('notasSemanaContenido').textContent = semanaActual.notas || mensajeVacio;
+    ajustarBotonVerMas();
 }
+
+// Las notas largas se muestran en dos líneas para no empujar el horario hacia
+// abajo. El botón "Ver más" aparece solo si hay texto que no se alcanza a ver.
+function ajustarBotonVerMas() {
+    const contenido = document.getElementById('notasSemanaContenido');
+    const boton = document.getElementById('btnVerMasNotas');
+    if (!contenido || !boton || contenido.classList.contains('expandido')) return;
+    boton.hidden = contenido.scrollHeight <= contenido.clientHeight + 1;
+}
+
+function alternarNotasSemana() {
+    const boton = document.getElementById('btnVerMasNotas');
+    const expandido = document.getElementById('notasSemanaContenido').classList.toggle('expandido');
+    boton.textContent = expandido ? 'Ver menos' : 'Ver más';
+    boton.setAttribute('aria-expanded', String(expandido));
+    ajustarBotonVerMas();
+}
+
+// Al girar el teléfono o cambiar el ancho, las notas pueden pasar a caber (o no)
+window.onresize = ajustarBotonVerMas;
 
 // ============================================================
 // 5. Formulario de reserva
@@ -247,14 +264,14 @@ function abrirModalRegistro(bloque, dia, nombreDia) {
     document.getElementById('fechaSeleccionada').value = calcularFecha(semanaActual.fecha_inicio, dia);
 
     document.getElementById('tituloModalRegistro').textContent =
-        `Registrar Uso - ${nombreDia} Bloque ${bloque.numero_bloque} (${bloque.hora_inicio} - ${bloque.hora_fin})`;
+        `Registrar Uso - ${nombreDia} Bloque ${bloque.numero_bloque} (${formatearHorarioBloque(bloque)})`;
 
     document.getElementById('formRegistro').reset();
     cargarCursosEnSelect(document.getElementById('inputCurso'), '', app.cursosAdministrativos);
 
     if (app.alAbrirRegistro) app.alAbrirRegistro();
 
-    document.getElementById('modalRegistro').style.display = 'block';
+    mostrarModal('modalRegistro', 'inputCurso');
 }
 
 // Lee los campos del formulario como una reserva lista para guardar
@@ -270,7 +287,24 @@ function leerDatosFormularioReserva() {
     };
 }
 
+// Abre una ventana y lleva el foco a uno de sus elementos, para poder
+// seguir con el teclado sin recorrer la página que queda detrás
+let _elementoPrevio = null;
+
+function mostrarModal(idModal, idFoco) {
+    _elementoPrevio = document.activeElement;
+    document.getElementById(idModal).style.display = 'block';
+    document.getElementById(idFoco).focus();
+}
+
+// Cierra la ventana y devuelve el foco al bloque desde el que se abrió
+function ocultarModal(idModal) {
+    document.getElementById(idModal).style.display = 'none';
+    if (_elementoPrevio && _elementoPrevio.isConnected) _elementoPrevio.focus();
+    _elementoPrevio = null;
+}
+
 function cerrarModal() {
-    document.getElementById('modalRegistro').style.display = 'none';
+    ocultarModal('modalRegistro');
     document.getElementById('formRegistro').reset();
 }

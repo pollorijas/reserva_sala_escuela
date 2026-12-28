@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Registro de Sala</title>
+    <title>Reserva de Sala - Escuela E-42 Calama</title>
+    <link rel="icon" type="image/png" href="img/insignia.png">
     <link rel="stylesheet" href="css/common.css">
     <style>
         body {
@@ -20,11 +21,13 @@
             text-align: center;
             background: var(--color-tarjeta);
             border-radius: 16px;
+            border-top: 6px solid var(--color-insignia-rojo);
             box-shadow: var(--sombra-tarjeta);
         }
 
         .logo {
-            font-size: 52px;
+            width: auto;
+            height: 150px;
             margin-bottom: 14px;
         }
 
@@ -60,12 +63,14 @@
         }
 
         .btn-admin {
-            background: linear-gradient(135deg, #4f6df5, #3b55d9);
-            color: white;
+            background: white;
+            border: 2px solid var(--color-primario);
+            color: var(--color-primario);
         }
 
         .btn-profesor {
-            background: linear-gradient(135deg, #2e9e5b, #23814a);
+            background: var(--color-primario);
+            border: 2px solid var(--color-primario);
             color: white;
         }
 
@@ -83,7 +88,7 @@
 
         .caracteristica {
             padding: 16px;
-            background: #f8fafc;
+            background: var(--color-fondo-suave);
             border: 1px solid var(--color-borde);
             border-radius: var(--radio-chico);
         }
@@ -115,7 +120,7 @@
             margin-top: 26px;
             padding-top: 18px;
             border-top: 1px solid var(--color-borde);
-            color: #9ca3af;
+            color: var(--color-texto-suave);
             font-size: 12px;
         }
 
@@ -133,38 +138,39 @@
 </head>
 <body>
     <div class="selector-version">
-        <div class="logo">📚</div>
-        <h1>Sistema de Registro de Sala</h1>
+        <img class="logo" src="img/insignia.png" alt="Insignia de la Escuela E-42 Calama" width="164" height="211">
+        <h1>Reserva de Sala</h1>
         <p class="descripcion">
-            Seleccione el modo de acceso según su perfil en la institución educativa
+            Sala de Computación · Escuela E-42 Calama<br>
+            Seleccione su tipo de acceso
         </p>
 
         <div class="botones-version">
-            <a href="admin.html" class="btn-version btn-admin">
-                👨‍💼 Acceso Administradores
-            </a>
             <a href="profesores.html" class="btn-version btn-profesor">
-                👩‍🏫 Acceso Profesores
+                Acceso Profesores
+            </a>
+            <a href="admin.html" class="btn-version btn-admin">
+                Acceso Administradores
             </a>
         </div>
 
         <div class="caracteristicas">
             <div class="caracteristica">
-                <h3>👨‍💼 Administradores</h3>
-                <ul>
-                    <li>Crear y gestionar semanas</li>
-                    <li>Modificar y liberar bloques</li>
-                    <li>Exportar horarios en PDF y CSV</li>
-                    <li>Informe estadístico de uso</li>
-                </ul>
-            </div>
-            <div class="caracteristica">
-                <h3>👩‍🏫 Profesores</h3>
+                <h3>Profesores</h3>
                 <ul>
                     <li>Ver semanas existentes</li>
                     <li>Registrar en bloques disponibles</li>
                     <li>Consulta de información</li>
                     <li>Acceso de solo lectura a reservas</li>
+                </ul>
+            </div>
+            <div class="caracteristica">
+                <h3>Administradores</h3>
+                <ul>
+                    <li>Crear y gestionar semanas</li>
+                    <li>Modificar y liberar bloques</li>
+                    <li>Exportar horarios en PDF y CSV</li>
+                    <li>Informe estadístico de uso</li>
                 </ul>
             </div>
         </div>

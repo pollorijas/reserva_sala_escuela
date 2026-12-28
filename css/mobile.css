@@ -1,11 +1,11 @@
 /* ============================================================
-   Ajustes para dispositivos móviles y tablets
-   En pantallas pequeñas la tabla se reemplaza por la vista de
-   tarjetas por día (.vista-movil), mucho más cómoda al tacto.
+   Ajustes para celulares (menos de 700 px de ancho)
+   La tabla se reemplaza por la vista de tarjetas por día
+   (.vista-movil), mucho más cómoda al tacto. Las tablets, incluso
+   en vertical, usan la tabla semanal completa.
    ============================================================ */
 
-@media (max-width: 768px) {
-    /* Ocultar la tabla y mostrar las tarjetas */
+@media (max-width: 699px) {
     #tabla-container {
         display: none;
     }
@@ -14,68 +14,147 @@
         display: block;
     }
 
-    /* Selector de semanas más compacto */
-    .semana-selector {
-        padding: 12px;
-    }
-
-    .selector-flecha {
-        flex-basis: 40px;
-    }
-
-    .chip-semana {
-        min-width: 118px;
-        padding: 6px 12px;
-    }
-
-    .acciones-admin button {
-        flex: 1 1 calc(50% - 5px);
-        font-size: 13px;
-        padding: 10px 8px;
-    }
-
-    /* Información de la semana */
-    .info-semana {
-        padding: 15px;
-    }
-
-    .info-semana-header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 12px;
-    }
-
-    .info-semana-estadisticas {
-        width: 100%;
-    }
-
-    .info-semana-titulo h3 {
-        font-size: 1.1rem;
-    }
-
-    .porcentaje-ocupacion {
-        font-size: 1.4rem;
-    }
-
-    .info-semana-detalles {
-        grid-template-columns: repeat(2, 1fr);
+    /* Encabezado */
+    .barra-superior {
         gap: 8px;
     }
 
-    .detalle-card {
-        padding: 9px;
+    .insignia-rol {
+        padding: 3px 9px;
     }
 
-    .detalle-card .valor {
-        font-size: 0.95rem;
+    .barra-nota,
+    .barra-superior p {
+        display: none;
     }
 
-    .detalle-card .etiqueta {
-        font-size: 0.72rem;
+    .barra-superior img {
+        height: 48px;
     }
 
-    .info-semana.admin .btn-editar-notas {
+    .barra-superior h1 {
+        font-size: clamp(0.9rem, 4.6vw, 1.15rem);
+        white-space: nowrap;
+    }
+
+    /* Selector de semanas */
+    .chip-semana {
+        min-width: 112px;
+        padding: 3px 10px;
+    }
+
+    /* Acciones del administrador: la principal a la vista, el resto en un menú */
+    .acciones-admin > button {
+        flex: 1;
+        padding: 8px;
+    }
+
+    #btnMasOpciones {
+        display: block;
+    }
+
+    .acciones-extra {
+        display: none;
+    }
+
+    .acciones-extra.abierto {
+        display: grid;
+        gap: 6px;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        z-index: 10;
+        width: 220px;
+        padding: 8px;
+        background: white;
+        border: 1px solid #a9b9ac;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(15, 42, 23, 0.25);
+    }
+
+    /* Información de la semana: las fechas ya se ven en el selector */
+    .info-semana-titulo p {
+        display: none;
+    }
+
+    .info-semana-header {
+        gap: 4px 12px;
+    }
+
+    .info-semana-detalles {
+        order: 1;
         width: 100%;
+        display: grid;
+        grid-template-columns: auto auto;
+        gap: 0 8px;
+        font-size: 0.78rem;
+    }
+
+    .notas-semana-container {
+        flex-wrap: wrap;
+    }
+
+    .notas-semana-titulo {
+        display: none;
+    }
+
+    /* El texto usa todo el ancho; los botones quedan debajo */
+    .notas-semana-contenido {
+        flex-basis: 100%;
+    }
+
+    /* Ventanas: suben desde abajo, al alcance del pulgar */
+    .modal {
+        padding: 0;
+    }
+
+    .modal .modal-content {
+        position: fixed;
+        inset: auto 0 0;
+        margin: 0;
+        width: 100%;
+        max-height: 92vh;
+        max-height: 92dvh;
+        border-radius: 16px 16px 0 0;
+        padding: 20px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .form-group {
+        margin-bottom: 12px;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+        font-size: 16px; /* Previene zoom automático en iOS */
+    }
+
+    .form-group textarea {
+        height: 64px;
+    }
+
+    .form-buttons {
+        flex-direction: row-reverse;
+    }
+
+    .form-buttons > * {
+        flex: 1 1 40%;
+        min-height: 48px;
+    }
+
+    /* Liberar / eliminar: en su propia fila, lejos de "Guardar" */
+    .form-buttons .btn-separado {
+        order: 1;
+        flex-basis: 100%;
+        margin: 8px 0 0;
+    }
+
+    #contenedorToasts {
+        align-items: stretch;
+    }
+
+    .toast {
+        max-width: none;
     }
 
     /* Informe */
@@ -85,27 +164,5 @@
 
     .tabla-informe {
         font-size: 0.8rem;
-    }
-}
-
-@media (max-width: 480px) {
-    .chip-semana {
-        min-width: 108px;
-    }
-
-    .acciones-admin button {
-        flex: 1 1 100%;
-    }
-}
-
-/* En tablets medianas la tabla sigue visible pero más compacta */
-@media (min-width: 769px) and (max-width: 1024px) {
-    .tabla-horarios {
-        font-size: 13px;
-    }
-
-    .tabla-horarios th,
-    .tabla-horarios td {
-        padding: 8px 6px;
     }
 }

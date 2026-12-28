@@ -12,8 +12,11 @@ const DIAS_SEMANA = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
 // Nombres indexados como Date.getDay() (el domingo es 0)
 const NOMBRES_DIA_JS = ['Domingo', ...DIAS_SEMANA, 'Sábado'];
-// Color del encabezado de los PDF (exportar.js e informe.js)
-const COLOR_PDF_ENCABEZADO = [51, 65, 92];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Verde institucional: encabezado de los PDF (exportar.js e informe.js).
+// Es el mismo color que --color-primario en css/common.css
+const COLOR_PDF_ENCABEZADO = [23, 85, 43];
 
 // ============================================================
 // Bloques del horario
@@ -111,10 +114,28 @@ function formatearFecha(fechaString) {
         return new Intl.DateTimeFormat('es-CL', opciones).format(fecha);
     } catch (e) {
         // Navegador sin datos del idioma es-CL
-        const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-            'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-        return `${NOMBRES_DIA_JS[fecha.getDay()].toLowerCase()} ${fecha.getDate()} de ${meses[fecha.getMonth()]} de ${fecha.getFullYear()}`;
+        return `${NOMBRES_DIA_JS[fecha.getDay()].toLowerCase()} ${fecha.getDate()} de ${MESES[fecha.getMonth()]} de ${fecha.getFullYear()}`;
     }
+}
+
+// '29 de junio al 3 de julio', o '6 al 10 de julio' si es el mismo mes
+function formatearRangoSemana(fechaInicio, fechaFin) {
+    const inicio = fechaChile(fechaInicio);
+    const fin = fechaChile(fechaFin);
+    if (isNaN(inicio.getTime()) || isNaN(fin.getTime())) return '';
+
+    const mismoMes = inicio.getMonth() === fin.getMonth();
+    const textoInicio = `${inicio.getDate()}${mismoMes ? '' : ` de ${MESES[inicio.getMonth()]}`}`;
+    return `${textoInicio} al ${fin.getDate()} de ${MESES[fin.getMonth()]}`;
+}
+
+// La base de datos entrega las horas con segundos: '08:30:00' → '08:30'
+function horaCorta(hora) {
+    return String(hora || '').slice(0, 5);
+}
+
+function formatearHorarioBloque(bloque) {
+    return `${horaCorta(bloque.hora_inicio)} - ${horaCorta(bloque.hora_fin)}`;
 }
 
 function calcularFecha(fechaInicio, dia) {
@@ -227,7 +248,7 @@ function inicializarSelectorSemanas(semanas, semanaActivaId, onSeleccion) {
     flechaIzq.className = 'selector-flecha';
     flechaIzq.id = 'flechaSemanaAnterior';
     flechaIzq.setAttribute('aria-label', 'Semana anterior');
-    flechaIzq.textContent = '◀';
+    flechaIzq.textContent = '‹';
     flechaIzq.onclick = () => moverSeleccionSemana(-1);
 
     const flechaDer = document.createElement('button');
@@ -235,7 +256,7 @@ function inicializarSelectorSemanas(semanas, semanaActivaId, onSeleccion) {
     flechaDer.className = 'selector-flecha';
     flechaDer.id = 'flechaSemanaSiguiente';
     flechaDer.setAttribute('aria-label', 'Semana siguiente');
-    flechaDer.textContent = '▶';
+    flechaDer.textContent = '›';
     flechaDer.onclick = () => moverSeleccionSemana(1);
 
     const pista = document.createElement('div');
@@ -250,7 +271,11 @@ function inicializarSelectorSemanas(semanas, semanaActivaId, onSeleccion) {
 
         const numero = document.createElement('span');
         numero.className = 'chip-numero';
-        numero.textContent = `Semana ${semana.numero_semana}${semana.notas ? ' 📝' : ''}`;
+        numero.textContent = `Semana ${semana.numero_semana}`;
+        if (semana.notas) {
+            chip.classList.add('con-notas');
+            chip.title = 'Esta semana tiene información importante';
+        }
 
         const fechas = document.createElement('span');
         fechas.className = 'chip-fechas';
@@ -400,7 +425,33 @@ function crearSpansReserva(reserva) {
     });
 }
 
-// parametros: { bloques, reservas, semana, onLibre(bloque, diaIndex, nombreDia), onOcupada(reserva, bloque, diaIndex, nombreDia) }
+// Botón de un bloque del horario, común a la tabla y a las tarjetas del celular:
+// define qué hace al tocarlo, su descripción para lectores de pantalla y las
+// clases de estado (día pasado, uso administrativo). El contenido lo agrega cada vista.
+function crearBotonBloque(bloque, dia, reserva) {
+    const { semana, onLibre, onOcupada, textoOcupado = 'Ver' } = _estadoHorario.parametros;
+    const nombreDia = DIAS_SEMANA[dia];
+    const fecha = calcularFecha(semana.fecha_inicio, dia);
+    const lugar = `${nombreDia} ${formatearDiaMes(fecha)}, bloque ${bloque.numero_bloque}, ${formatearHorarioBloque(bloque)}`;
+
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    if (fecha < hoyISO()) boton.classList.add('pasado');
+
+    if (reserva) {
+        if (CURSOS_ADMINISTRATIVOS.includes(reserva.curso)) boton.classList.add('administrativo');
+        boton.title = `Curso: ${reserva.curso}\nProfesor: ${reserva.profesor}\nActividad: ${reserva.actividad || 'Ninguna'}`;
+        boton.setAttribute('aria-label', `${textoOcupado} reserva: ${lugar}, ${reserva.curso}, ${reserva.profesor}`);
+        boton.onclick = () => onOcupada(reserva, bloque, dia, nombreDia);
+    } else {
+        boton.title = 'Click para registrar uso';
+        boton.setAttribute('aria-label', `Reservar: ${lugar}`);
+        boton.onclick = () => onLibre(bloque, dia, nombreDia);
+    }
+    return boton;
+}
+
+// parametros: { bloques, reservas, semana, onLibre(bloque, diaIndex, nombreDia), onOcupada(reserva, bloque, diaIndex, nombreDia), textoOcupado }
 function renderizarHorario(parametros) {
     _estadoHorario.parametros = parametros;
 
@@ -417,58 +468,68 @@ function renderizarHorario(parametros) {
 }
 
 function renderizarTablaEscritorio() {
-    const { bloques, reservas, semana, onLibre, onOcupada } = _estadoHorario.parametros;
+    const { bloques, reservas, semana } = _estadoHorario.parametros;
+    const encabezado = document.getElementById('encabezadoTabla');
     const cuerpo = document.getElementById('cuerpoTabla');
     if (!cuerpo) return;
 
+    encabezado.innerHTML = '';
     cuerpo.innerHTML = '';
 
     if (!semana) {
-        cuerpo.innerHTML = '<tr><td colspan="7">No hay semana seleccionada</td></tr>';
+        cuerpo.innerHTML = '<tr><td>No hay semana seleccionada</td></tr>';
         return;
     }
+
+    // Encabezado: cada día con su fecha, y el día de hoy destacado
+    const crearEncabezado = (titulo, detalle = '') => {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = titulo;
+        if (detalle) {
+            const small = document.createElement('small');
+            small.textContent = detalle;
+            th.appendChild(small);
+        }
+        return th;
+    };
+
+    encabezado.appendChild(crearEncabezado('Bloque'));
+    DIAS_SEMANA.forEach((nombreDia, dia) => {
+        const fecha = calcularFecha(semana.fecha_inicio, dia);
+        const esHoy = fecha === hoyISO();
+        const th = crearEncabezado(nombreDia, formatearDiaMes(fecha) + (esHoy ? ' · hoy' : ''));
+        th.classList.toggle('hoy', esHoy);
+        encabezado.appendChild(th);
+    });
 
     for (let bloqueNum = 1; bloqueNum <= numeroMaximoBloque(bloques); bloqueNum++) {
         const fila = document.createElement('tr');
 
-        const celdaBloque = document.createElement('td');
-        celdaBloque.textContent = bloqueNum;
-        celdaBloque.style.fontWeight = 'bold';
-        fila.appendChild(celdaBloque);
-
-        const celdaHorario = document.createElement('td');
         const bloqueLJ = obtenerBloqueParaDia(bloques, bloqueNum, 0);
-        celdaHorario.textContent = bloqueLJ ? `${bloqueLJ.hora_inicio} - ${bloqueLJ.hora_fin}` : '-';
-        fila.appendChild(celdaHorario);
+        const celdaBloque = crearEncabezado(String(bloqueNum), bloqueLJ ? formatearHorarioBloque(bloqueLJ) : '-');
+        celdaBloque.scope = 'row';
+        fila.appendChild(celdaBloque);
 
         for (let dia = 0; dia < 5; dia++) {
             const celdaDia = document.createElement('td');
-            const nombreDia = DIAS_SEMANA[dia];
             const bloque = obtenerBloqueParaDia(bloques, bloqueNum, dia);
 
             if (bloque) {
-                const fecha = calcularFecha(semana.fecha_inicio, dia);
-                const reserva = buscarReserva(reservas, bloque, fecha);
+                const reserva = buscarReserva(reservas, bloque, calcularFecha(semana.fecha_inicio, dia));
+                const boton = crearBotonBloque(bloque, dia, reserva);
 
                 if (reserva) {
-                    celdaDia.className = 'bloque-ocupado';
-                    const info = document.createElement('div');
-                    info.className = 'info-reserva';
-
-                    info.append(...crearSpansReserva(reserva));
-                    celdaDia.appendChild(info);
-
-                    celdaDia.title = `Curso: ${reserva.curso}\nProfesor: ${reserva.profesor}\nActividad: ${reserva.actividad || 'Ninguna'}`;
-                    celdaDia.onclick = () => onOcupada(reserva, bloque, dia, nombreDia);
+                    boton.classList.add('bloque-ocupado');
+                    boton.append(...crearSpansReserva(reserva));
                 } else {
-                    celdaDia.className = 'bloque-libre';
-                    celdaDia.textContent = 'Disponible';
-                    celdaDia.title = 'Click para registrar uso';
-                    celdaDia.onclick = () => onLibre(bloque, dia, nombreDia);
+                    boton.classList.add('bloque-libre');
+                    boton.textContent = boton.classList.contains('pasado') ? 'Libre' : '+ Reservar';
                 }
+                celdaDia.appendChild(boton);
             } else {
+                // Los viernes tienen menos bloques: la celda queda vacía
                 celdaDia.className = 'bloque-no-disponible';
-                celdaDia.textContent = 'N/A';
                 celdaDia.title = 'Bloque no disponible para este día';
             }
 
@@ -483,7 +544,7 @@ function renderizarVistaMovil() {
     const contenedor = document.getElementById('vistaMovil');
     if (!contenedor || !_estadoHorario.parametros) return;
 
-    const { bloques, reservas, semana, onLibre, onOcupada } = _estadoHorario.parametros;
+    const { bloques, reservas, semana, textoOcupado = 'Ver' } = _estadoHorario.parametros;
     contenedor.innerHTML = '';
 
     if (!semana) {
@@ -508,11 +569,20 @@ function renderizarVistaMovil() {
         fecha.className = 'dia-fecha';
         fecha.textContent = formatearDiaMes(calcularFecha(semana.fecha_inicio, d));
 
-        tab.appendChild(nombre);
-        tab.appendChild(fecha);
+        // Bloques libres del día, para elegir sin tener que abrir cada pestaña
+        const fechaDia = calcularFecha(semana.fecha_inicio, d);
+        const libresDia = bloquesDelDia(bloques, d).filter(b => !buscarReserva(reservas, b, fechaDia)).length;
+        const libres = document.createElement('span');
+        libres.className = 'dia-libres';
+        libres.textContent = `${libresDia} ${libresDia === 1 ? 'libre' : 'libres'}`;
+
+        tab.setAttribute('aria-pressed', String(d === _estadoHorario.diaMovil));
+        tab.append(nombre, fecha, libres);
         tab.onclick = () => {
             _estadoHorario.diaMovil = d;
             renderizarVistaMovil();
+            // Al redibujar se pierde el foco: se devuelve a la pestaña elegida
+            contenedor.querySelector('.tab-dia.activo').focus();
         };
 
         tabs.appendChild(tab);
@@ -525,42 +595,50 @@ function renderizarVistaMovil() {
     lista.className = 'lista-bloques-dia';
 
     const dia = _estadoHorario.diaMovil;
-    const nombreDia = DIAS_SEMANA[dia];
     const fecha = calcularFecha(semana.fecha_inicio, dia);
+
+    const crearSpan = (clase, texto) => {
+        const span = document.createElement('span');
+        span.className = clase;
+        span.textContent = texto;
+        return span;
+    };
 
     bloquesDelDia(bloques, dia).forEach(bloque => {
         const reserva = buscarReserva(reservas, bloque, fecha);
+        const tarjeta = crearBotonBloque(bloque, dia, reserva);
+        tarjeta.classList.add('tarjeta-bloque', reserva ? 'ocupado' : 'libre');
 
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta-bloque ' + (reserva ? 'ocupado' : 'libre');
+        const hora = crearSpan('bloque-hora', '');
+        hora.append(
+            crearSpan('numero', `Bloque ${bloque.numero_bloque}`),
+            crearSpan('horas', formatearHorarioBloque(bloque))
+        );
 
-        const hora = document.createElement('div');
-        hora.className = 'bloque-hora';
-        hora.innerHTML = `<span class="numero">Bloque ${bloque.numero_bloque}</span><span class="horas">${bloque.hora_inicio}<br>${bloque.hora_fin}</span>`;
+        const detalle = crearSpan('bloque-detalle', '');
+        if (reserva) detalle.append(...crearSpansReserva(reserva));
+        else detalle.append(crearSpan('estado-libre', 'Disponible'));
 
-        const detalle = document.createElement('div');
-        detalle.className = 'bloque-detalle';
-
-        const accion = document.createElement('div');
-        accion.className = 'bloque-accion';
-
-        if (reserva) {
-            detalle.append(...crearSpansReserva(reserva));
-            accion.textContent = '›';
-            tarjeta.onclick = () => onOcupada(reserva, bloque, dia, nombreDia);
-        } else {
-            detalle.innerHTML = '<span class="estado-libre">Disponible</span><span class="hint">Toque para registrar uso</span>';
-            accion.textContent = '＋';
-            tarjeta.onclick = () => onLibre(bloque, dia, nombreDia);
-        }
-
-        tarjeta.appendChild(hora);
-        tarjeta.appendChild(detalle);
-        tarjeta.appendChild(accion);
+        tarjeta.append(hora, detalle, crearSpan('bloque-accion', reserva ? textoOcupado : '+ Reservar'));
         lista.appendChild(tarjeta);
     });
 
     contenedor.appendChild(lista);
+}
+
+// ============================================================
+// Insignia de la escuela en los PDF
+// Usa la imagen ya cargada en el encabezado de la página. Si no se pudo
+// cargar, el PDF se genera igual, sin la insignia.
+// ============================================================
+function agregarInsigniaPDF(doc, x, y, alto) {
+    const insignia = document.querySelector('.barra-superior img');
+    if (!insignia || !insignia.complete || !insignia.naturalWidth) return;
+
+    const ancho = alto * insignia.naturalWidth / insignia.naturalHeight;
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(x, y, ancho + 2, alto + 2, 1, 1, 'F');
+    doc.addImage(insignia, 'PNG', x + 1, y + 1, ancho, alto);
 }
 
 // ============================================================
@@ -636,9 +714,10 @@ function cargarCursosEnSelect(selectElement, cursoSeleccionado = '', incluirAdmi
 // Comportamiento general de la página
 // ============================================================
 
-// Prevenir envío accidental con Enter fuera de formularios
+// Prevenir envío accidental con Enter fuera de los campos de texto.
+// En botones y enlaces Enter sí debe funcionar: es la forma de activarlos con el teclado.
 document.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
+    if (e.key === 'Enter' && !['TEXTAREA', 'INPUT', 'BUTTON', 'A'].includes(e.target.tagName)) {
         e.preventDefault();
     }
 });

@@ -98,6 +98,7 @@ async function exportarPDFSemana() {
         // ----- Encabezado -----
         doc.setFillColor(...COLOR_PDF_ENCABEZADO);
         doc.rect(0, 0, pageWidth, 24, 'F');
+        agregarInsigniaPDF(doc, margin, 2, 18);
 
         doc.setTextColor(255, 255, 255);
         doc.setFontSize(16);
@@ -132,7 +133,7 @@ async function exportarPDFSemana() {
             const bloqueLJ = obtenerBloqueParaDia(bloques, bloqueNum, 0);
             if (!bloqueLJ) continue;
 
-            const fila = [`Bloque ${bloqueNum}\n${bloqueLJ.hora_inicio} - ${bloqueLJ.hora_fin}`];
+            const fila = [`Bloque ${bloqueNum}\n${formatearHorarioBloque(bloqueLJ)}`];
             const filaEstados = ['encabezado'];
 
             for (let dia = 0; dia < 5; dia++) {
@@ -206,10 +207,10 @@ async function exportarPDFSemana() {
 
                 if (estado === 'libre') {
                     data.cell.styles.fillColor = [227, 246, 234];
-                    data.cell.styles.textColor = [46, 158, 91];
+                    data.cell.styles.textColor = [23, 101, 47];
                     data.cell.styles.fontStyle = 'bold';
                 } else if (estado === 'ocupado') {
-                    data.cell.styles.fillColor = [253, 243, 227];
+                    data.cell.styles.fillColor = [226, 231, 238];
                     data.cell.styles.halign = 'left';
                     data.cell.styles.fontSize = 6.5;
                     data.cell.styles.cellPadding = { top: 1.5, right: 2, bottom: 1.5, left: 2 };
@@ -234,7 +235,7 @@ async function exportarPDFSemana() {
         doc.setFont('helvetica', 'normal');
         doc.text('Disponible', margin + 7, finTablaY);
 
-        doc.setFillColor(253, 243, 227);
+        doc.setFillColor(226, 231, 238);
         doc.rect(margin + 32, finTablaY - 3, 5, 4, 'F');
         doc.text('Ocupado', margin + 39, finTablaY);
 

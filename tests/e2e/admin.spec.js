@@ -323,7 +323,7 @@ test.describe('Aspectos generales', () => {
 
     test('los botones de administración están presentes', async ({ page }) => {
         await abrirAdmin(page);
-        await expect(page.locator('.acciones-admin button')).toHaveText([
+        await expect(page.locator('.acciones-admin button:visible')).toHaveText([
             /Nueva Semana/, /Exportar CSV/, /Exportar PDF/, /Informe de Uso/
         ]);
     });

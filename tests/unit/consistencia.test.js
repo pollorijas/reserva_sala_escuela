@@ -13,12 +13,13 @@ function scriptsLocales(html) {
     return [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1]).filter(src => !/^https?:/.test(src));
 }
 
-test('todos los scripts y hojas de estilo locales referenciados existen', () => {
+test('todos los scripts, hojas de estilo e imágenes locales referenciados existen', () => {
     for (const pagina of PAGINAS) {
         const html = leer(pagina);
         const recursos = [
             ...scriptsLocales(html),
-            ...[...html.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map(m => m[1])
+            ...[...html.matchAll(/<link[^>]+href="([^"]+)"/g)].map(m => m[1]),
+            ...[...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map(m => m[1])
         ];
         recursos.forEach(recurso => {
             assert.ok(fs.existsSync(path.join(RAIZ, recurso)), `${pagina} referencia "${recurso}", que no existe`);
@@ -44,7 +45,7 @@ test('los identificadores usados con getElementById existen en el HTML de la pá
     const dinamicos = new Set([
         // Se crean desde JavaScript, no están en el HTML estático
         'contenedorToasts', 'pistaSemanas', 'flechaSemanaAnterior', 'flechaSemanaSiguiente',
-        'notasSemanaContenido'
+        'notasSemanaContenido', 'btnVerMasNotas'
     ]);
     const paginas = {
         'admin.html': ['js/common.js', 'js/admin-api.js', 'js/app-comun.js', 'js/app-admin.js', 'js/exportar.js', 'js/informe.js'],
@@ -127,4 +128,10 @@ test('seguridad.sql mantiene la unicidad, los límites de largo y la validación
     assert.match(sqlSinComentarios, /reservas_largos_validos/);
     assert.match(sqlSinComentarios, /create trigger trg_validar_reserva/);
     assert.match(sqlSinComentarios, /creado_en/);
+});
+
+test('el verde de los PDF es el mismo color principal de la página', () => {
+    const rgb = leer('js/common.js').match(/COLOR_PDF_ENCABEZADO = \[(\d+), (\d+), (\d+)\]/).slice(1).map(Number);
+    const hex = '#' + rgb.map(n => n.toString(16).padStart(2, '0')).join('');
+    assert.match(leer('css/common.css'), new RegExp(`--color-primario: ${hex};`));
 });

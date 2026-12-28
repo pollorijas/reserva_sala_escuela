@@ -42,17 +42,9 @@ function actualizarInfoSemana() {
     const panel = prepararPanelSemana();
     if (!panel) return;
 
-    const avisoModoProfesor = `
-        <div class="estado-sistema">
-            ✅ Modo profesor - Solo puede registrar en bloques disponibles
-        </div>
-    `;
-
     panel.innerHTML =
         htmlEncabezadoSemana(calcularEstadisticasSemana()) +
-        htmlNotasSemana() +
-        avisoModoProfesor +
-        htmlZonaHoraria();
+        htmlNotasSemana();
 
     // Sin notas el contenedor queda vacío y el CSS muestra el mensaje por defecto
     mostrarNotasSemana();
@@ -75,9 +67,9 @@ function mostrarInformacionReserva(reserva, bloque, dia, nombreDia) {
     document.getElementById('infoActividad').textContent = reserva.actividad || 'No especificada';
     document.getElementById('infoObservaciones').textContent = reserva.observaciones || 'Ninguna';
     document.getElementById('infoFecha').textContent = formatearFecha(fecha);
-    document.getElementById('infoHorario').textContent = `${bloque.hora_inicio} - ${bloque.hora_fin}`;
+    document.getElementById('infoHorario').textContent = formatearHorarioBloque(bloque);
 
-    document.getElementById('modalSoloLectura').style.display = 'block';
+    mostrarModal('modalSoloLectura', 'btnCerrarSoloLectura');
 }
 
 // Envío del formulario de registro
@@ -119,7 +111,7 @@ document.getElementById('formRegistro').onsubmit = async function(e) {
 //    (cerrarModal, el de la reserva, está en app-comun.js)
 // ============================================================
 function cerrarModalSoloLectura() {
-    document.getElementById('modalSoloLectura').style.display = 'none';
+    ocultarModal('modalSoloLectura');
 }
 
 // Click fuera de un modal: SOLO cierra el de información (es de

@@ -32,6 +32,7 @@ registrarApp({
         document.getElementById('btnLiberar').style.display = 'none';
     },
     mensajeSinSemanas: 'No hay semanas creadas. Use "Nueva Semana" para comenzar.',
+    textoOcupado: 'Editar',
     cursosAdministrativos: true // también ve Mantención, UTP, Senda Previene, Feriado y Vacaciones
 });
 
@@ -69,44 +70,27 @@ function actualizarInfoSemana() {
     const estadisticas = calcularEstadisticasSemana();
     const ocupacionPorDia = calcularOcupacionPorDia(bloques, reservas, semanaActual);
 
-    const botonEditarNotas = `
-            <button onclick="abrirModalEditarNotas()" class="btn-editar-notas">
-                ✏️ Editar Notas
-            </button>`;
-
-    const tarjetasDetalle = `
+    const { maxOcupacion } = ocupacionPorDia;
+    const detalles = [
+        ['Ocupación', `${estadisticas.porcentaje}%`],
+        ['Total bloques', estadisticas.total],
+        ['Día más ocupado', `${maxOcupacion.dia} (${maxOcupacion.porcentaje}%)`],
+        ['Última reserva', textoUltimaReserva()]
+    ];
+    const htmlDetalles = `
         <div class="info-semana-detalles">
-            <div class="detalle-card">
-                <span class="icono">📋</span>
-                <span class="valor">${estadisticas.total}</span>
-                <span class="etiqueta">Total bloques</span>
-            </div>
-            <div class="detalle-card">
-                <span class="icono">📊</span>
-                <span class="valor">${ocupacionPorDia.maxOcupacion.dia}</span>
-                <span class="etiqueta">Día más ocupado</span>
-            </div>
-            <div class="detalle-card">
-                <span class="icono">📈</span>
-                <span class="valor">${ocupacionPorDia.maxOcupacion.porcentaje}%</span>
-                <span class="etiqueta">Máx. ocupación</span>
-            </div>
-            <div class="detalle-card">
-                <span class="icono">🔄</span>
-                <span class="valor">${textoUltimaReserva()}</span>
-                <span class="etiqueta">Última reserva</span>
-            </div>
-        </div>
-    `;
+            ${detalles.map(([etiqueta, valor]) =>
+                `<span class="detalle-card">${etiqueta} <strong>${valor}</strong></span>`).join('')}
+        </div>`;
 
-    panel.classList.add('admin');
+    const botonEditarNotas =
+        '<button type="button" onclick="abrirModalEditarNotas()" class="btn-editar-notas">Editar notas</button>';
+
     panel.innerHTML =
-        htmlEncabezadoSemana(estadisticas, botonEditarNotas) +
-        tarjetasDetalle +
-        htmlNotasSemana() +
-        htmlZonaHoraria();
+        htmlEncabezadoSemana(estadisticas, htmlDetalles) +
+        htmlNotasSemana(botonEditarNotas);
 
-    mostrarNotasSemana('No hay notas específicas. Click en "Editar Notas" para agregar información importante.');
+    mostrarNotasSemana('No hay notas específicas. Use "Editar notas" para agregar información importante.');
 }
 
 // ============================================================
@@ -130,11 +114,11 @@ function abrirModalEdicion(reserva, bloque, dia, nombreDia) {
     document.getElementById('inputObservaciones').value = reserva.observaciones || '';
 
     document.getElementById('tituloModalRegistro').textContent =
-        `Editar Reserva - ${nombreDia} Bloque ${bloque.numero_bloque} (${bloque.hora_inicio} - ${bloque.hora_fin})`;
+        `Editar Reserva - ${nombreDia} Bloque ${bloque.numero_bloque} (${formatearHorarioBloque(bloque)})`;
 
     document.getElementById('btnLiberar').style.display = 'inline-block';
 
-    document.getElementById('modalRegistro').style.display = 'block';
+    mostrarModal('modalRegistro', 'inputCurso');
 }
 
 // Guardar reserva (nueva o edición)
@@ -382,10 +366,20 @@ function abrirModalConfirmacion(titulo, mensaje, callback) {
     document.getElementById('modalConfirmacion').style.display = 'block';
 }
 
+// Menú "Más opciones": en pantallas chicas agrupa las exportaciones y el informe
+function alternarMenuAcciones(abrir) {
+    const menu = document.getElementById('accionesExtra');
+    const abierto = menu.classList.toggle('abierto', abrir);
+    document.getElementById('btnMasOpciones').setAttribute('aria-expanded', String(abierto));
+}
+
 // Click fuera de un modal: SOLO cierra el informe (es de solo
 // lectura). Los modales con formularios se cierran únicamente con
 // sus botones, para no perder lo escrito por un click accidental.
 window.onclick = function(event) {
+    // El menú "Más opciones" (celular) se cierra al elegir una opción o tocar fuera
+    if (!event.target.closest('#btnMasOpciones')) alternarMenuAcciones(false);
+
     const modalInforme = document.getElementById('modalInforme');
     if (modalInforme && event.target === modalInforme && typeof cerrarModalInforme === 'function') {
         cerrarModalInforme();

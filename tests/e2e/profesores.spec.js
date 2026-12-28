@@ -44,7 +44,7 @@ test.describe('Reservar sin iniciar sesión', () => {
     test('la reserva usa la fecha correcta del día elegido (viernes = 03/07)', async ({ page }) => {
         const registro = await abrirProfesores(page);
         // Columna del viernes, primer bloque libre (el bloque 1 del viernes está reservado en los datos de ejemplo)
-        await page.locator('#cuerpoTabla tr:nth-child(2) td:nth-child(7)').click();
+        await page.locator('#cuerpoTabla tr:nth-child(2) td:nth-child(6)').click();
         await page.selectOption('#inputCurso', '2° Básico A');
         await page.fill('#inputProfesor', 'Prueba');
         await page.click('#formRegistro button[type="submit"]');

@@ -96,13 +96,13 @@ test('calcularEstadisticasSemana sin bloques cargados no divide por cero', () =>
     assert.equal(evaluar(ctx, 'calcularEstadisticasSemana()').porcentaje, 0);
 });
 
-test('htmlEncabezadoSemana muestra semana, porcentaje, contadores y contenido extra', () => {
+test('htmlEncabezadoSemana muestra semana, fechas, contadores y contenido extra', () => {
     const ctx = crearApp();
     evaluar(ctx, `semanaActual = ${JSON.stringify(semanas[2])}`);
     ctx.__e = { ocupados: 6, libres: 32, total: 38, porcentaje: 16 };
     const html = evaluar(ctx, "htmlEncabezadoSemana(__e, '<button id=\"extra\"></button>')");
     assert.match(html, /Semana 18/);
-    assert.match(html, /16%/);
+    assert.match(html, /<p>29 de junio al 3 de julio<\/p>/);
     assert.match(html, /<strong>6<\/strong>/);
     assert.match(html, /<strong>32<\/strong>/);
     assert.match(html, /id="extra"/);
@@ -124,17 +124,22 @@ test('las notas nunca se insertan como HTML dentro de la plantilla', () => {
 });
 
 test('mostrarNotasSemana asigna texto plano y usa el mensaje si no hay notas', () => {
-    const contenedor = { textContent: '', innerHTML: '' };
-    const ctx = crearApp({ elementos: { notasSemanaContenido: contenedor } });
+    const contenedor = { textContent: '', innerHTML: '', classList: { contains: () => false }, scrollHeight: 90, clientHeight: 40 };
+    const boton = { hidden: true };
+    const ctx = crearApp({ elementos: { notasSemanaContenido: contenedor, btnVerMasNotas: boton } });
 
     evaluar(ctx, `semanaActual = ${JSON.stringify(semanas[2])}`);
     evaluar(ctx, 'mostrarNotasSemana("Sin notas")');
     assert.equal(contenedor.textContent, 'Nota <b>especial</b>');
     assert.equal(contenedor.innerHTML, ''); // nunca se usó innerHTML
+    assert.equal(boton.hidden, false);      // el texto no cabe: se ofrece "Ver más"
+
+    contenedor.scrollHeight = 40;
 
     evaluar(ctx, `semanaActual = ${JSON.stringify(semanas[0])}`);
     evaluar(ctx, 'mostrarNotasSemana("Sin notas")');
     assert.equal(contenedor.textContent, 'Sin notas');
+    assert.equal(boton.hidden, true);
     evaluar(ctx, 'mostrarNotasSemana()');
     assert.equal(contenedor.textContent, '');
 });
@@ -175,7 +180,7 @@ function elementosFormulario() {
     return {
         bloqueSeleccionado: { value: '' }, fechaSeleccionada: { value: '' },
         tituloModalRegistro: { textContent: '' }, formRegistro: { reset() {} },
-        inputCurso: {}, modalRegistro: { style: {} }
+        inputCurso: { focus() {} }, modalRegistro: { style: {} }
     };
 }
 
